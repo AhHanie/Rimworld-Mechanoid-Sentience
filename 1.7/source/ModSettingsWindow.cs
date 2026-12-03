@@ -13,10 +13,13 @@ namespace Mechanoid_Sentience
                 "MechanoidSentience.EnableSpontaneousAwakening".Translate(),
                 ref ModSettings.EnableSpontaneousAwakening,
                 "MechanoidSentience.EnableSpontaneousAwakeningTooltip".Translate());
+            string portraitTooltip = CustomPortraitsCompat.IsEnabled
+                ? "MechanoidSentience.UseCloseUpPortraitsCustomPortraitsTooltip"
+                : "MechanoidSentience.UseCloseUpPortraitsTooltip";
             listing.CheckboxLabeled(
                 "MechanoidSentience.UseCloseUpPortraits".Translate(),
                 ref ModSettings.UseCloseUpPortraits,
-                "MechanoidSentience.UseCloseUpPortraitsTooltip".Translate());
+                portraitTooltip.Translate());
             listing.CheckboxLabeled(
                 "MechanoidSentience.UseIdentityProfiles".Translate(),
                 ref ModSettings.UseIdentityProfiles,

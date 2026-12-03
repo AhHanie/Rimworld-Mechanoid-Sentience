@@ -13,9 +13,14 @@ namespace Mechanoid_Sentience
         private const float CloseUpFocusHeight = 0.18f;
 
         [HarmonyPrefix]
+        [HarmonyBefore(CustomPortraitsCompat.HarmonyOwner)]
         public static void Prefix(Pawn pawn, Vector2 size, ref Rot4 rotation, ref Vector3 cameraOffset, ref float cameraZoom)
         {
             if (!SentientMechRegistry.IsSentient(pawn))
+            {
+                return;
+            }
+            if (CustomPortraitsCompat.IsEnabled && cameraOffset == ColonistBarColonistDrawer.PawnTextureCameraOffset)
             {
                 return;
             }
