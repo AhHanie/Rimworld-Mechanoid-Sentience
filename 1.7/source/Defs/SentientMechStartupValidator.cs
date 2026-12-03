@@ -28,6 +28,7 @@ namespace Mechanoid_Sentience
             validated = true;
             SentientMechRegistry.EnsureIndexTableCurrent();
             SentientMechWeaponRules.Rebuild(logProblems: true);
+            SeneshaCompat.PreferServiceWorkGivers();
             int checkedPairs = 0;
             foreach (ThingDef sentient in SentientMechRegistry.SentientRaces)
             {

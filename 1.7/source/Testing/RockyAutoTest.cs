@@ -164,7 +164,7 @@ namespace Mechanoid_Sentience
                 Check(ApparelGraphicRecordGetter.TryGetGraphicApparel(apparel, pawn.story.bodyType, forStatue: false, out ApparelGraphicRecord record)
                     && record.graphic.path == expected, what + " resolves the worn graphics for " + apparel.def.defName);
             }
-            Check(PortraitsCache.Get(pawn, new Vector2(128f, 128f), Rot4.South) != null, what + " renders a portrait");
+            Check(MechSentienceAutoTest.Headless || PortraitsCache.Get(pawn, new Vector2(128f, 128f), Rot4.South) != null, what + " renders a portrait");
         }
 
         private static void CheckRender(Pawn pawn, string what, bool checkHelmet = false)

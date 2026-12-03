@@ -11,11 +11,13 @@ namespace Mechanoid_Sentience
 {
     public class MechSentienceAutoTest : GameComponent
     {
-        private enum Step { WaitForGame, ConvertAndRollback, Run, MechanoidUpgrades, GestatableApocriton, ResurrectEnemyMechanoids, Maidnoid, Rimpsyche, Screenshot, Save, WaitForLoad, VerifyAfterLoad, VerifyRockySecondLoad, Done }
+        private enum Step { WaitForGame, ConvertAndRollback, Run, MechanoidUpgrades, GestatableApocriton, ResurrectEnemyMechanoids, Maidnoid, Senesha, Rimpsyche, Screenshot, Save, WaitForLoad, VerifyAfterLoad, VerifyRockySecondLoad, Done }
 
         private const string SaveName = "mechsentienceautotest";
         private const int MaxFramesPerStep = 4000;
         private const int MaxFramesMaidnoidStep = 30000;
+
+        internal static bool Headless { get; } = System.Environment.GetCommandLineArgs().Any(a => a.TrimStart('-', '/').Equals("Headless", System.StringComparison.OrdinalIgnoreCase));
 
         private static bool argRead;
         private static string outputFolder;
@@ -49,7 +51,7 @@ namespace Mechanoid_Sentience
             }
 
             stepFrames++;
-            if (stepFrames > (step == Step.Maidnoid || step == Step.GestatableApocriton || step == Step.ResurrectEnemyMechanoids ? MaxFramesMaidnoidStep : MaxFramesPerStep))
+            if (stepFrames > (step == Step.Maidnoid || step == Step.Senesha || step == Step.GestatableApocriton || step == Step.ResurrectEnemyMechanoids ? MaxFramesMaidnoidStep : MaxFramesPerStep))
             {
                 Fail("timeout in step " + step);
                 Finish();
@@ -148,6 +150,14 @@ namespace Mechanoid_Sentience
                         Next(NextAfterMaidnoid());
                     }
                     break;
+                case Step.Senesha:
+                    if (SeneshaAutoTest.Tick())
+                    {
+                        Find.Selector.ClearSelection();
+                        Find.Selector.Select(FindSentient(), playSound: false, forceDesignatorDeselect: false);
+                        Next(NextAfterSenesha());
+                    }
+                    break;
                 case Step.Rimpsyche:
                     if (RimpsycheAutoTest.TickUi(FindSentient(), outputFolder))
                     {
@@ -157,15 +167,18 @@ namespace Mechanoid_Sentience
                     }
                     break;
                 case Step.Screenshot:
-                    if (stepFrames == 30)
+                    if (stepFrames == 30 && !Headless)
                     {
                         ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(outputFolder, "sentient_before_save.png"));
                     }
                     if (stepFrames > 60)
                     {
                         Pawn pawn = FindSentient();
-                        RenderTexture portrait = PortraitsCache.Get(pawn, new Vector2(128f, 128f), Rot4.South);
-                        Check(portrait != null, "portrait renders");
+                        if (!Headless)
+                        {
+                            RenderTexture portrait = PortraitsCache.Get(pawn, new Vector2(128f, 128f), Rot4.South);
+                            Check(portrait != null, "portrait renders");
+                        }
                         RechargeAutoTest.MarkForSave(pawn);
                         if (RimpsycheAutoTest.IsActive)
                         {
@@ -240,11 +253,15 @@ namespace Mechanoid_Sentience
                             {
                                 MaidnoidAutoTest.CheckAfterLoad(Find.CurrentMap);
                             }
+                            if (SeneshaAutoTest.IsActive)
+                            {
+                                SeneshaAutoTest.CheckAfterLoad(Find.CurrentMap);
+                            }
                             Find.Selector.Select(pawn, playSound: false, forceDesignatorDeselect: false);
                             Find.CameraDriver.JumpToCurrentMapLoc(pawn.Position);
                         }
                     }
-                    if (stepFrames == 60)
+                    if (stepFrames == 60 && !Headless)
                     {
                         ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(outputFolder, "sentient_after_load.png"));
                     }
@@ -294,6 +311,11 @@ namespace Mechanoid_Sentience
         }
 
         private static Step NextAfterMaidnoid()
+        {
+            return SeneshaAutoTest.IsActive ? Step.Senesha : NextAfterSenesha();
+        }
+
+        private static Step NextAfterSenesha()
         {
             return RimpsycheAutoTest.IsActive ? Step.Rimpsyche : Step.Screenshot;
         }
@@ -347,7 +369,10 @@ namespace Mechanoid_Sentience
             Check(!SentientMechUtility.IsOrdinaryMechanoid(converted.RaceProps.IsMechanoid, converted.RaceProps), "not an ordinary mechanoid");
             Check(WorkGiver_Scanner_Any(converted), "has an enabled work type");
             Check(map.mapPawns.FreeColonists.Contains(converted), "listed as a free colonist");
-            Check(Find.ColonistBar.GetColonistsInOrder().Contains(converted), "on the colonist bar");
+            if (!Headless)
+            {
+                Check(Find.ColonistBar.GetColonistsInOrder().Contains(converted), "on the colonist bar");
+            }
 
             Pawn rolledBack = Spawn("Mech_Lifter");
             int rbId = rolledBack.thingIDNumber;

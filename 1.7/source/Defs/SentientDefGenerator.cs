@@ -19,6 +19,7 @@ namespace Mechanoid_Sentience
         {
             SentientMechRegistry.Reset();
             DeadMansSwitchCompat.Reset();
+            SeneshaCompat.Reset();
             if (!ModsConfig.BiotechActive)
             {
                 return;
@@ -52,6 +53,7 @@ namespace Mechanoid_Sentience
                 CloneLifeStages(sentientRace, kinds[0]);
                 SentientMechRegistry.Register(race, sentientRace);
                 DeadMansSwitchCompat.Record(race, sentientRace, dmsKind);
+                SeneshaCompat.Record(race, sentientRace);
                 DefGenerator.AddImpliedDef(sentientRace);
                 AttachRecipes(race, sentientRace);
 
@@ -59,6 +61,7 @@ namespace Mechanoid_Sentience
                 {
                     PawnKindDef sentientKind = MakeSentientKind(kind, sentientRace);
                     SentientMechRegistry.Register(kind, sentientKind);
+                    SeneshaCompat.ShareBodyGraphics(kind, sentientKind);
                     DefGenerator.AddImpliedDef(sentientKind);
                 }
             }

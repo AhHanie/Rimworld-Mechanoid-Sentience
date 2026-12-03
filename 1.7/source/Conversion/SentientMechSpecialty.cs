@@ -41,6 +41,12 @@ namespace Mechanoid_Sentience
                 return result;
             }
 
+            List<SpecialtySkill> senesha = SeneshaCompat.StartingSkills(race);
+            if (senesha.Count > 0)
+            {
+                return senesha;
+            }
+
             int level = Mathf.Clamp(race.race.mechFixedSkillLevel, 0, MaxSkillLevel);
             var skills = new List<SkillDef>();
 
