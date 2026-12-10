@@ -213,10 +213,22 @@ namespace Mechanoid_Sentience
             RemoveOverseerBoundComps(pawn);
             RemoveHackTargetComps(pawn);
             IsekaiLevelingCompat.Progression progression = RemoveMobRankComps(pawn);
+            RemoveConditioningComps(pawn);
             pawn.def = sentientRace;
             pawn.kindDef = sentientKind;
             ReconcileComps(pawn, sentientRace);
             return progression;
+        }
+
+        private static void RemoveConditioningComps(Pawn pawn)
+        {
+            static bool IsConditioningComp(ThingComp comp) => TameableEntitiesCompat.IsConditioningComp(CompSignature.Of(comp?.props));
+
+            var live = CompsField.GetValue(pawn) as List<ThingComp>;
+            if (live?.Exists(IsConditioningComp) == true)
+            {
+                SetComps(pawn, live.FindAll(comp => !IsConditioningComp(comp)));
+            }
         }
 
         private static void BuildSentientIdentity(Pawn pawn)

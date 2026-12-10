@@ -26,6 +26,7 @@ namespace Mechanoid_Sentience
                 return;
             }
             validated = true;
+            TameableEntitiesCompat.RemoveConditioningCompsFromSentientRaces();
             SentientMechRegistry.EnsureIndexTableCurrent();
             SentientMechWeaponRules.Rebuild(logProblems: true);
             SeneshaCompat.PreferServiceWorkGivers();
@@ -103,7 +104,18 @@ namespace Mechanoid_Sentience
             {
                 yield return "missing think tree";
             }
-            if (s.corpseDef == null)
+            if (s.hasCorpse != o.hasCorpse)
+            {
+                yield return "hasCorpse differs from " + original.defName;
+            }
+            if (!o.hasCorpse)
+            {
+                if (s.corpseDef != null)
+                {
+                    yield return "unexpected corpse def for " + original.defName + " (hasCorpse=false)";
+                }
+            }
+            else if (s.corpseDef == null)
             {
                 yield return "no corpse def was generated";
             }

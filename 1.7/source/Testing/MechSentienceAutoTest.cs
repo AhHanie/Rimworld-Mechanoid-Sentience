@@ -53,7 +53,10 @@ namespace Mechanoid_Sentience
             stepFrames++;
             if (stepFrames > (step == Step.Maidnoid || step == Step.Senesha || step == Step.GestatableApocriton || step == Step.ResurrectEnemyMechanoids ? MaxFramesMaidnoidStep : MaxFramesPerStep))
             {
-                Fail("timeout in step " + step);
+                string runDetails = step == Step.Run
+                    ? " after " + (Find.TickManager.TicksGame - runStartTick) + " ticks (paused=" + Find.TickManager.Paused + ")"
+                    : "";
+                Fail("timeout in step " + step + runDetails);
                 Finish();
                 return;
             }
@@ -85,6 +88,11 @@ namespace Mechanoid_Sentience
                     runStartTick = Find.TickManager.TicksGame;
                     break;
                 case Step.Run:
+                    if (Find.TickManager.ForcePaused
+                        && Find.WindowStack.Windows.FirstOrDefault(w => w.GetType().FullName == "GD3.UpdateWindow") is Window updateNotes)
+                    {
+                        updateNotes.Close(doCloseSound: false);
+                    }
                     if (Find.TickManager.TicksGame - runStartTick >= 1500)
                     {
                         if (catalystTargetId != 0)
@@ -221,6 +229,10 @@ namespace Mechanoid_Sentience
                         Pawn pawn = FindSentient();
                         Check(pawn != null && pawn.thingIDNumber == sentientThingId, "same pawn (ThingID " + sentientThingId + ") after reload");
                         WeaponlessAutoTest.VerifyAfterLoad(Find.CurrentMap);
+                        if (TameableEntitiesAutoTest.IsActive)
+                        {
+                            TameableEntitiesAutoTest.VerifyAfterLoad(Find.CurrentMap);
+                        }
                         Pawn downedMech = Find.CurrentMap.mapPawns.AllPawnsSpawned.FirstOrDefault(p => p.thingIDNumber == downedMechId);
                         Check(downedMech != null && downedMech.Downed && downedMech.equipment?.Primary != null && downedMech.equipment.Primary.thingIDNumber == downedWeaponId, "downed lancer still has the same weapon after save and load (found=" + (downedMech != null) + ", downed=" + downedMech?.Downed + ", dead=" + downedMech?.Dead + ", weapon=" + (downedMech?.equipment?.Primary?.ToStringSafe() ?? "none") + ", expected id " + downedWeaponId + ")");
                         if (pawn != null)
@@ -272,6 +284,17 @@ namespace Mechanoid_Sentience
                     if (stepFrames > 400)
                     {
                         Check(FindSentient() != null && !FindSentient().Dead, "sentient pawn alive after reload and more ticks");
+                        if (ModsConfig.OdysseyActive && ModsConfig.IsActive("fxz.glitterworlddestroyer.mk5"))
+                        {
+                            try
+                            {
+                                CheckAnnihilatorWreck(Find.CurrentMap);
+                            }
+                            catch (Exception e)
+                            {
+                                Fail("GD3: custom wreck check threw " + e);
+                            }
+                        }
                         if (RockyAutoTest.PrepareSecondLoad(Find.CurrentMap))
                         {
                             GameDataSaveLoader.SaveGame("mechsentienceautotest_rocky_repaired");
@@ -412,6 +435,10 @@ namespace Mechanoid_Sentience
             if (WorkModesCompat.IsActive)
             {
                 WorkModesAutoTest.Run(Spawn);
+            }
+            if (TameableEntitiesAutoTest.IsActive)
+            {
+                TameableEntitiesAutoTest.Run(Spawn);
             }
             Log.Message("AUTOTEST info [KCB] Mini Expeditions active=" + (HarmonyLib.AccessTools.TypeByName(CompListComparer.ExpeditionPropsTypeName) != null));
             ExpeditionAutoTest.RunPure();
@@ -627,12 +654,16 @@ namespace Mechanoid_Sentience
             ThingFilter graveFilter = DefDatabase<ThingDef>.GetNamed("Grave").building.fixedStorageSettings?.filter;
             ThingCategoryDef sentientCategory = DefDatabase<ThingCategoryDef>.GetNamed(SentientCorpseCategories.CategoryName);
             ThingCategoryDef humanlikeCategory = DefDatabase<ThingCategoryDef>.GetNamed("CorpsesHumanlike");
-            ThingDef vanillaCorpse = SentientMechRegistry.OriginalOf(SentientMechRegistry.SentientRaces[0]).race.corpseDef;
+            ThingDef vanillaCorpse = ThingDef.Named("Mech_Militor").race.corpseDef;
 
-            Check(!butcher.fixedIngredientFilter.Allows(vanillaCorpse), "vanilla mech corpse is not allowed by butcher creature");
-            Check(shred.fixedIngredientFilter.Allows(vanillaCorpse) && shred.defaultIngredientFilter.Allows(vanillaCorpse), "vanilla mech corpse: shred allows it, selected by default");
-            Check(smash.fixedIngredientFilter.Allows(vanillaCorpse) && smash.defaultIngredientFilter.Allows(vanillaCorpse), "vanilla mech corpse: smash allows it, selected by default");
-            Check(!sentientShred.fixedIngredientFilter.Allows(vanillaCorpse) && !sentientSmash.fixedIngredientFilter.Allows(vanillaCorpse), "vanilla mech corpse is not allowed by the sentient recipes");
+            Check(vanillaCorpse != null, "ordinary Militor has a generated corpse def");
+            if (vanillaCorpse != null)
+            {
+                Check(!butcher.fixedIngredientFilter.Allows(vanillaCorpse), "vanilla mech corpse is not allowed by butcher creature");
+                Check(shred.fixedIngredientFilter.Allows(vanillaCorpse) && shred.defaultIngredientFilter.Allows(vanillaCorpse), "vanilla mech corpse: shred allows it, selected by default");
+                Check(smash.fixedIngredientFilter.Allows(vanillaCorpse) && smash.defaultIngredientFilter.Allows(vanillaCorpse), "vanilla mech corpse: smash allows it, selected by default");
+                Check(!sentientShred.fixedIngredientFilter.Allows(vanillaCorpse) && !sentientSmash.fixedIngredientFilter.Allows(vanillaCorpse), "vanilla mech corpse is not allowed by the sentient recipes");
+            }
             Check(DefDatabase<ThingDef>.GetNamed("TableMachining").AllRecipes.Contains(sentientShred), "sentient shred is on the machining table");
             Check(DefDatabase<ThingDef>.GetNamed("CraftingSpot").AllRecipes.Contains(sentientSmash), "sentient smash is on the crafting spot");
 
@@ -640,6 +671,18 @@ namespace Mechanoid_Sentience
             foreach (ThingDef race in SentientMechRegistry.SentientRaces)
             {
                 ThingDef corpse = race.race.corpseDef;
+                ThingDef original = SentientMechRegistry.OriginalRaceOf(race);
+                Check(race.race.hasCorpse == original.race.hasCorpse, race.defName + " inherits hasCorpse from " + original.defName);
+                if (!original.race.hasCorpse)
+                {
+                    Check(corpse == null, race.defName + " has no standard corpse def");
+                    continue;
+                }
+                Check(corpse != null, race.defName + " has a generated corpse def");
+                if (corpse == null)
+                {
+                    continue;
+                }
                 string name = corpse.defName;
                 checkedCorpses++;
                 Check(corpse.IsWithinCategory(sentientCategory) && corpse.IsWithinCategory(humanlikeCategory), name + " is in the sentient category and still within humanlike corpses");
@@ -656,6 +699,46 @@ namespace Mechanoid_Sentience
                 Check(!butcherBill.IsFixedOrAllowedIngredient(corpse), name + " is rejected by a butcher creature bill even when ticked");
             }
             Check(checkedCorpses > 0, "checked " + checkedCorpses + " sentient corpse defs");
+        }
+
+        private static void CheckAnnihilatorWreck(Map map)
+        {
+            ThingDef original = ThingDef.Named("Mech_Annihilator");
+            ThingDef sentient = SentientMechRegistry.SentientOf(original);
+            Check(!original.race.hasCorpse && original.race.corpseDef == null
+                && sentient != null && !sentient.race.hasCorpse && sentient.race.corpseDef == null
+                && sentient.thingClass == original.thingClass, "GD3: both Annihilator races use the custom pawn class and have no standard corpse");
+            if (sentient == null)
+            {
+                return;
+            }
+
+            foreach (ThingDef race in new[] { original, ThingDef.Named("Mech_BlackMilitor") })
+            {
+                ThingDef clone = SentientMechRegistry.SentientOf(race);
+                Check(clone != null && CompListComparer.FirstDifference(race.comps, clone.comps,
+                    signature => SentientCompRules.IsRemovedFromSentient(DmsRaceKind.None, signature), out _) == null,
+                    "GD3: " + race.defName + " keeps the expected comp sequence");
+            }
+            int[] TurretIds(ThingDef race) => race.comps.Where(c => c.GetType().FullName == "GD3.CompProperties_AnnihilatorTurretGun")
+                .Select(c => (int)HarmonyLib.AccessTools.Field(c.GetType(), "ID").GetValue(c)).ToArray();
+            int[] originalTurrets = TurretIds(original);
+            Check(originalTurrets.Length == 4 && originalTurrets.SequenceEqual(TurretIds(sentient)),
+                "GD3: the sentient Annihilator keeps all four turret entries in source order");
+
+            Pawn mech = PawnGenerator.GeneratePawn(PawnKindDef.Named("Mech_Annihilator"), Faction.OfPlayer);
+            IntVec3 cell = CellFinder.RandomClosewalkCellNear(map.Center + new IntVec3(35, 0, 35), map, 8);
+            GenSpawn.Spawn(mech, cell, map);
+            if (!SentientMechConverter.TryConvert(mech, showMessages: false))
+            {
+                Fail("GD3: Annihilator conversion failed");
+                return;
+            }
+            HarmonyLib.AccessTools.Field(mech.GetType(), "dyingTick").SetValue(mech, 598);
+            HarmonyLib.AccessTools.Method(mech.GetType(), "DyingTick").Invoke(mech, null);
+            ThingDef wreck = ThingDef.Named("AnnihilatorCorpse");
+            Check(mech.Dead && mech.Corpse == null && cell.GetThingList(map).Any(t => t.def == wreck),
+                "GD3: a sentient Annihilator leaves its custom wreck without a standard corpse");
         }
 
         private static void CheckRealSentientCorpses(Func<string, Pawn> spawn)
@@ -866,21 +949,33 @@ namespace Mechanoid_Sentience
 
         private static void CheckSpecialtySkills(Func<string, Pawn> spawn)
         {
-            var cases = new (string kind, string[] skills)[]
+            var cases = new (string kind, SkillDef combatSkill)[]
             {
-                ("Mech_Tunneler", new[] { "Mining" }),
-                ("Mech_Constructoid", new[] { "Construction" }),
-                ("Mech_Agrihand", new[] { "Plants" }),
-                ("Mech_Fabricor", new[] { "Crafting", "Cooking", "Intellectual" }),
-                ("Mech_Paramedic", new[] { "Medicine" }),
-                ("Mech_Lancer", new[] { "Shooting" }),
-                ("Mech_Diabolus", new[] { "Shooting" }),
-                ("Mech_Warqueen", new[] { "Shooting" }),
-                ("Mech_Scyther", new[] { "Melee" }),
+                ("Mech_Tunneler", null),
+                ("Mech_Constructoid", null),
+                ("Mech_Agrihand", null),
+                ("Mech_Fabricor", null),
+                ("Mech_Paramedic", null),
+                ("Mech_Lancer", SkillDefOf.Shooting),
+                ("Mech_Diabolus", SkillDefOf.Shooting),
+                ("Mech_Warqueen", SkillDefOf.Shooting),
+                ("Mech_Scyther", SkillDefOf.Melee),
             };
-            foreach (var (kind, skills) in cases)
+            foreach (var (kind, combatSkill) in cases)
             {
                 Pawn mech = spawn(kind);
+                int expectedLevel = Mathf.Clamp(mech.RaceProps.mechFixedSkillLevel, 0, 20);
+                List<SkillDef> skills = (mech.RaceProps.mechEnabledWorkTypes ?? Enumerable.Empty<WorkTypeDef>())
+                    .SelectMany(work => work.relevantSkills ?? Enumerable.Empty<SkillDef>()).Distinct().ToList();
+                if (combatSkill != null && !skills.Contains(combatSkill))
+                {
+                    skills.Add(combatSkill);
+                }
+                if (skills.Count == 0)
+                {
+                    Fail(kind + " has no expected specialty skills");
+                    continue;
+                }
                 if (!SentientMechConverter.TryConvert(mech, showMessages: false))
                 {
                     Fail(kind + " did not convert");
@@ -892,20 +987,20 @@ namespace Mechanoid_Sentience
                 for (int roll = 0; roll < 20; roll++)
                 {
                     SentientMechGenerator.RegenerateSkills(mech);
-                    foreach (string skillName in skills)
+                    foreach (SkillDef skill in skills)
                     {
-                        SkillRecord record = mech.skills.GetSkill(DefDatabase<SkillDef>.GetNamed(skillName));
-                        allOk &= record.Level == 10 && record.passion != Passion.None;
+                        SkillRecord record = mech.skills.GetSkill(skill);
+                        allOk &= record.Level == expectedLevel && record.passion != Passion.None;
                     }
-                    allOk &= mech.skills.GetSkill(DefDatabase<SkillDef>.GetNamed(skills[0])).passion == Passion.Major;
-                    string others = string.Join(",", mech.skills.skills.Where(s => !skills.Contains(s.def.defName)).Select(s => s.Level + "" + s.passion));
+                    allOk &= mech.skills.GetSkill(skills[0]).passion == Passion.Major;
+                    string others = string.Join(",", mech.skills.skills.Where(s => !skills.Contains(s.def)).Select(s => s.Level + "" + s.passion));
                     if (others != previous)
                     {
                         differentOthers++;
                     }
                     previous = others;
                 }
-                Check(allOk, kind + ": " + string.Join("+", skills) + " is 10 with a passion on 20 rerolls (primary Major)");
+                Check(allOk, kind + ": " + string.Join("+", skills.Select(skill => skill.defName)) + " is " + expectedLevel + " with a passion on 20 rerolls (primary Major)");
                 Check(differentOthers > 1, kind + ": the other skills still vary between rerolls");
             }
         }
