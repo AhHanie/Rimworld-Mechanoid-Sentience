@@ -239,6 +239,7 @@ namespace Mechanoid_Sentience
                         {
                             string after = Snapshot(pawn);
                             Check(after == snapshot, "identity unchanged by save and load" + (after == snapshot ? "" : ": " + after));
+                            SpeakUpAutoTest.VerifyAfterLoad();
                             RechargeAutoTest.CheckAfterLoad(pawn);
                             if (RimpsycheAutoTest.IsActive)
                             {
@@ -430,6 +431,7 @@ namespace Mechanoid_Sentience
                 && awakenedProfile.adulthoodBackstories.Contains(awakened.story.Adulthood),
                 "awakening incident used the race profile");
             GC.KeepAlive(spare);
+            SpeakUpAutoTest.Run();
 
             Log.Message("AUTOTEST info WVC - Work Modes active=" + WorkModesCompat.IsActive);
             if (WorkModesCompat.IsActive)
@@ -930,6 +932,7 @@ namespace Mechanoid_Sentience
                     Check(!starter.Spawned && constructoidProfile.childhoodBackstories.Contains(starter.story.Childhood)
                         && constructoidProfile.adulthoodBackstories.Contains(starter.story.Adulthood),
                         "unspawned starting mech used the race profile");
+                    SpeakUpAutoTest.CheckStarter(starter);
                 }
                 catch (Exception ex)
                 {

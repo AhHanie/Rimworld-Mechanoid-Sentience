@@ -1,9 +1,4 @@
 using HarmonyLib;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
 
@@ -20,7 +15,19 @@ namespace Mechanoid_Sentience
             ContentPack = content;
             GetSettings<ModSettings>();
 
-            new Harmony(HarmonyId).PatchAll();
+            var harmony = new Harmony(HarmonyId);
+            harmony.PatchAllUncategorized(typeof(Mod).Assembly);
+            if (ModLister.GetActiveModWithIdentifier(PlayLogEntry_Interaction_SpeakUp.PackageId, ignorePostfix: true) != null)
+            {
+                try
+                {
+                    harmony.PatchCategory(typeof(Mod).Assembly, PlayLogEntry_Interaction_SpeakUp.PatchCategory);
+                }
+                catch (HarmonyException exception)
+                {
+                    Log.Warning($"[Mechanoid Sentience] Could not apply SpeakUp compatibility to PlayLogEntry_Interaction.ToGameStringFromPOV_Worker. {exception}");
+                }
+            }
         }
 
         public override string SettingsCategory()
