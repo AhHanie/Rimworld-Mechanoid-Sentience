@@ -18,6 +18,8 @@ namespace Mechanoid_Sentience
         };
 
         private const string RoyalApparelWorkerName = "ThoughtWorker_RoyalTitleApparelRequirementNotMet";
+        private const string OutlandDarklightThoughtName = "Outland_DarklightAffinity";
+        private const string OutlandDarklightWorkerName = "OutlandGenes.ThoughtWorker_DarklightAffinity";
 
         private static HashSet<ThoughtDef> blockedThoughts;
 
@@ -30,15 +32,17 @@ namespace Mechanoid_Sentience
             }
             if (blockedThoughts == null)
             {
-                blockedThoughts = new HashSet<ThoughtDef>();
+                var thoughtsToBlock = new HashSet<ThoughtDef>();
                 foreach (ThoughtDef thought in DefDatabase<ThoughtDef>.AllDefsListForReading)
                 {
                     Type worker = thought.workerClass;
-                    if (worker != null && BlockedWorkerClassNames.Contains(worker.Name))
+                    if (worker != null && (BlockedWorkerClassNames.Contains(worker.Name)
+                        || (thought.defName == OutlandDarklightThoughtName && worker.FullName == OutlandDarklightWorkerName)))
                     {
-                        blockedThoughts.Add(thought);
+                        thoughtsToBlock.Add(thought);
                     }
                 }
+                blockedThoughts = thoughtsToBlock;
             }
             if (blockedThoughts.Contains(def) && !(def.workerClass?.Name == RoyalApparelWorkerName && DeadMansSwitchCompat.CanWearApparel(pawn)))
             {

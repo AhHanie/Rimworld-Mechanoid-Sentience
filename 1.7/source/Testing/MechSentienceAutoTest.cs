@@ -237,6 +237,7 @@ namespace Mechanoid_Sentience
                         Check(downedMech != null && downedMech.Downed && downedMech.equipment?.Primary != null && downedMech.equipment.Primary.thingIDNumber == downedWeaponId, "downed lancer still has the same weapon after save and load (found=" + (downedMech != null) + ", downed=" + downedMech?.Downed + ", dead=" + downedMech?.Dead + ", weapon=" + (downedMech?.equipment?.Primary?.ToStringSafe() ?? "none") + ", expected id " + downedWeaponId + ")");
                         if (pawn != null)
                         {
+                            OutlandGeneticsAutoTest.VerifyAfterLoad(pawn);
                             string after = Snapshot(pawn);
                             Check(after == snapshot, "identity unchanged by save and load" + (after == snapshot ? "" : ": " + after));
                             SpeakUpAutoTest.VerifyAfterLoad();
@@ -466,7 +467,7 @@ namespace Mechanoid_Sentience
             CheckSentientCorpseFilters();
             CheckRealSentientCorpses(Spawn);
             CheckMetalhorrorExclusion(Spawn);
-            CheckDirectGeneration();
+            CheckDirectGeneration(converted);
             DmsLadyAutoTest.Run(Spawn);
             RockyAutoTest.Run(Spawn);
             CheckUnknownBackstories(Spawn);
@@ -534,7 +535,7 @@ namespace Mechanoid_Sentience
             Find.WorldPawns.PassToWorld(human, RimWorld.Planet.PawnDiscardDecideMode.Discard);
         }
 
-        private static void CheckDirectGeneration()
+        private static void CheckDirectGeneration(Pawn converted)
         {
             Log.Message("AUTOTEST info Softer Hair Colors active=" + (ModLister.GetActiveModWithIdentifier("sinner.softerhaircolors", ignorePostfix: true) != null));
             PawnKindDef original = DefDatabase<PawnKindDef>.GetNamed("Mech_Militor");
@@ -555,6 +556,7 @@ namespace Mechanoid_Sentience
             Check(generated != null && SentientMechRegistry.IsSentient(generated) && generated.genes == null, "directly generated sentient pawn is returned and stays gene-free");
             Check(generated?.story?.Childhood != null && generated.story.Adulthood != null, "directly generated sentient pawn has both backstories");
             Check(generated != null && generated.AllComps.OfType<CompSentientRecharge>().Count() == 1, "directly generated sentient pawn has exactly one recharge comp");
+            OutlandGeneticsAutoTest.Run(converted, generated);
             if (generated != null)
             {
                 Find.WorldPawns.PassToWorld(generated, RimWorld.Planet.PawnDiscardDecideMode.Discard);
