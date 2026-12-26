@@ -150,7 +150,8 @@ namespace Mechanoid_Sentience
             Find.WorldPawns.PassToWorld(generated, RimWorld.Planet.PawnDiscardDecideMode.Discard);
 
             ThingDef sentientRace = ordinary.def;
-            Check(CompListComparer.FirstDifference(original.race.comps, sentientRace.comps, out _) == null, "the sentient race's comp list matches the expected sequence");
+            Check(CompListComparer.FirstRaceDifference(original.race, sentientRace, CompListComparer.ActiveStartupMods(), out _) == null,
+                "the sentient race's comp list matches the expected sequence");
             var both = sentientRace.comps.ToList();
             both.Add(new CompProperties_SentientApocritonCoreRecharge());
             Check(CompListComparer.FirstDifference(original.race.comps, both, out _) != null, "the comparer rejects the passive and the core based clock together");

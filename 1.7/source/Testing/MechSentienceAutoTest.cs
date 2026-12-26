@@ -175,9 +175,17 @@ namespace Mechanoid_Sentience
                     }
                     break;
                 case Step.Screenshot:
+                    if (stepFrames == 1 && !Headless)
+                    {
+                        CombatCompatibilityAutoTest.PrepareHandsCheck(FindSentient());
+                    }
                     if (stepFrames == 30 && !Headless)
                     {
                         ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(outputFolder, "sentient_before_save.png"));
+                    }
+                    if (stepFrames == 45 && !Headless)
+                    {
+                        CombatCompatibilityAutoTest.FinishHandsCheck(FindSentient());
                     }
                     if (stepFrames > 60)
                     {
@@ -188,6 +196,7 @@ namespace Mechanoid_Sentience
                             Check(portrait != null, "portrait renders");
                         }
                         RechargeAutoTest.MarkForSave(pawn);
+                        CombatCompatibilityAutoTest.CheckBeforeSave(Find.CurrentMap);
                         if (RimpsycheAutoTest.IsActive)
                         {
                             RimpsycheAutoTest.MarkForSave(pawn);
@@ -229,6 +238,7 @@ namespace Mechanoid_Sentience
                         Pawn pawn = FindSentient();
                         Check(pawn != null && pawn.thingIDNumber == sentientThingId, "same pawn (ThingID " + sentientThingId + ") after reload");
                         WeaponlessAutoTest.VerifyAfterLoad(Find.CurrentMap);
+                        CombatCompatibilityAutoTest.CheckAfterLoad(Find.CurrentMap);
                         if (TameableEntitiesAutoTest.IsActive)
                         {
                             TameableEntitiesAutoTest.VerifyAfterLoad(Find.CurrentMap);
@@ -461,6 +471,7 @@ namespace Mechanoid_Sentience
                 IsekaiLevelingAutoTest.Run(Spawn);
             }
             RechargeAutoTest.Run(Spawn);
+            CombatCompatibilityAutoTest.Run(Spawn);
             CheckSpecialtySkills(Spawn);
             CheckWeaponLock(Spawn);
             WeaponlessAutoTest.Run(Spawn);
@@ -717,11 +728,11 @@ namespace Mechanoid_Sentience
                 return;
             }
 
+            StartupCompMods startupCompMods = CompListComparer.ActiveStartupMods();
             foreach (ThingDef race in new[] { original, ThingDef.Named("Mech_BlackMilitor") })
             {
                 ThingDef clone = SentientMechRegistry.SentientOf(race);
-                Check(clone != null && CompListComparer.FirstDifference(race.comps, clone.comps,
-                    signature => SentientCompRules.IsRemovedFromSentient(DmsRaceKind.None, signature), out _) == null,
+                Check(clone != null && CompListComparer.FirstRaceDifference(race, clone, startupCompMods, out _) == null,
                     "GD3: " + race.defName + " keeps the expected comp sequence");
             }
             int[] TurretIds(ThingDef race) => race.comps.Where(c => c.GetType().FullName == "GD3.CompProperties_AnnihilatorTurretGun")

@@ -10,6 +10,7 @@ namespace Mechanoid_Sentience
 
         private static readonly Dictionary<ThingDef, ThingDef> raceToSentient = new Dictionary<ThingDef, ThingDef>();
         private static readonly Dictionary<ThingDef, ThingDef> sentientToRace = new Dictionary<ThingDef, ThingDef>();
+        private static readonly Dictionary<ThingDef, CompSignature[]> startupCompsAtCloning = new Dictionary<ThingDef, CompSignature[]>();
         private static readonly Dictionary<PawnKindDef, PawnKindDef> kindToSentient = new Dictionary<PawnKindDef, PawnKindDef>();
         private static readonly HashSet<ThingDef> sentientRaces = new HashSet<ThingDef>();
         private static readonly HashSet<RaceProperties> sentientRaceProps = new HashSet<RaceProperties>();
@@ -82,6 +83,12 @@ namespace Mechanoid_Sentience
             return originalRace != null && raceToSentient.TryGetValue(originalRace, out ThingDef sentient) ? sentient : null;
         }
 
+        internal static IReadOnlyList<CompSignature> StartupCompSignaturesAtCloning(ThingDef original, ThingDef sentient)
+        {
+            return OriginalRaceOf(sentient) == original && startupCompsAtCloning.TryGetValue(sentient, out CompSignature[] signatures)
+                ? signatures : null;
+        }
+
         internal static void Register(ThingDef original, ThingDef sentient)
         {
             if (frozen)
@@ -91,6 +98,7 @@ namespace Mechanoid_Sentience
             }
             raceToSentient[original] = sentient;
             sentientToRace[sentient] = original;
+            startupCompsAtCloning[sentient] = CompListComparer.CaptureStartupCompSignatures(original.comps);
             sentientRaces.Add(sentient);
             sentientRaceProps.Add(sentient.race);
             sentientRaceList.Add(sentient);
@@ -162,6 +170,7 @@ namespace Mechanoid_Sentience
             sentientRacesByIndex = null;
             raceToSentient.Clear();
             sentientToRace.Clear();
+            startupCompsAtCloning.Clear();
             kindToSentient.Clear();
             sentientRaces.Clear();
             sentientRaceProps.Clear();

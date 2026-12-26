@@ -67,8 +67,19 @@ namespace Mechanoid_Sentience
         }
     }
 
+    [Flags]
+    public enum StartupCompMods
+    {
+        None = 0,
+        ShowMeYourHands = 1,
+        VanillaCombatOverhaul = 2,
+        VanillaMeleeModes = 4
+    }
+
     public static class CompListComparer
     {
+        internal const string ShowMeYourHandsPackageId = "Mlie.ShowMeYourHands";
+        internal const string VanillaMeleeModesPackageId = "Aliza.VanillaMeleeModes";
         public const string VefPropsTypeName = "VEF.Apparels.CompProperties_ShieldBubble";
         public const string VefCompClassName = "VEF.Abilities.CompAbilities";
         public const string HospitalityPropsTypeName = "Hospitality.CompProperties_Guest";
@@ -77,6 +88,171 @@ namespace Mechanoid_Sentience
         public const string RimpsycheCompClassName = RimpsycheCompat.CompTypeName;
         public const string ExpeditionPropsTypeName = "KCBExpedition.CompProperties_ExCancel";
         public const string ExpeditionCompClassName = "KCBExpedition.CompExCancel";
+
+        private sealed class StartupCompRule
+        {
+            public readonly StartupCompMods Mod;
+            public readonly string PackageId;
+            public readonly string PropsName;
+            public readonly string CompName;
+            private readonly Intelligence minimumIntelligence;
+
+            public StartupCompRule(StartupCompMods mod, string packageId, Intelligence minimumIntelligence, string propsName, string compName)
+            {
+                Mod = mod;
+                PackageId = packageId;
+                this.minimumIntelligence = minimumIntelligence;
+                PropsName = propsName;
+                CompName = compName;
+            }
+
+            public bool Matches(CompSignature signature)
+            {
+                return signature.CompClass?.FullName == CompName
+                    && (Mod == StartupCompMods.ShowMeYourHands
+                        ? signature.PropsType == typeof(CompProperties)
+                        : signature.PropsType?.FullName == PropsName);
+            }
+
+            public bool IsMismatched(CompSignature signature)
+            {
+                return (signature.CompClass?.FullName == CompName
+                    || (Mod != StartupCompMods.ShowMeYourHands && signature.PropsType?.FullName == PropsName))
+                    && !Matches(signature);
+            }
+
+            public bool AppliesTo(ThingDef def)
+            {
+                RaceProperties race = def.race;
+                return race != null && (minimumIntelligence == Intelligence.Animal ? !def.IsCorpse
+                    : minimumIntelligence == Intelligence.Humanlike ? race.Humanlike
+                    : race.Humanlike || race.ToolUser);
+            }
+
+            public string Description => PackageId + " " + PropsName + " (compClass " + CompName + ")";
+        }
+
+        private static readonly StartupCompRule[] startupRules =
+        {
+            new StartupCompRule(StartupCompMods.ShowMeYourHands, ShowMeYourHandsPackageId, Intelligence.Animal,
+                "Verse.CompProperties", "ShowMeYourHands.HandDrawer"),
+            new StartupCompRule(StartupCompMods.VanillaCombatOverhaul, VanillaCombatOverhaulCompat.PackageId, Intelligence.ToolUser,
+                "VanillaCombatOverhaul.CompProperties_FireMode", "VanillaCombatOverhaul.CompFireMode"),
+            new StartupCompRule(StartupCompMods.VanillaCombatOverhaul, VanillaCombatOverhaulCompat.PackageId, Intelligence.ToolUser,
+                "VanillaCombatOverhaul.CompProperties_HeightTarget", "VanillaCombatOverhaul.CompHeightTarget"),
+            new StartupCompRule(StartupCompMods.VanillaCombatOverhaul, VanillaCombatOverhaulCompat.PackageId, Intelligence.Humanlike,
+                "VanillaCombatOverhaul.CompProperties_Suppression", "VanillaCombatOverhaul.CompSuppression"),
+            new StartupCompRule(StartupCompMods.VanillaCombatOverhaul, VanillaCombatOverhaulCompat.PackageId, Intelligence.Humanlike,
+                "VanillaCombatOverhaul.CompProperties_Loadout", "VanillaCombatOverhaul.CompLoadout"),
+            new StartupCompRule(StartupCompMods.VanillaMeleeModes, VanillaMeleeModesPackageId, Intelligence.ToolUser,
+                "VMM_VanillaMeleeModes.Comps.VMM_CompProperties_MeleeMode", "VMM_VanillaMeleeModes.Comps.VMM_PawnCompMeleeMode")
+        };
+
+        internal static StartupCompMods ActiveStartupMods()
+        {
+            StartupCompMods mods = StartupCompMods.None;
+            if (ModsConfig.IsActive(ShowMeYourHandsPackageId)) mods |= StartupCompMods.ShowMeYourHands;
+            if (ModsConfig.IsActive(VanillaCombatOverhaulCompat.PackageId)) mods |= StartupCompMods.VanillaCombatOverhaul;
+            if (ModsConfig.IsActive(VanillaMeleeModesPackageId)) mods |= StartupCompMods.VanillaMeleeModes;
+            return mods;
+        }
+
+        internal static CompSignature[] CaptureStartupCompSignatures(IList<CompProperties> comps)
+        {
+            return comps == null ? Array.Empty<CompSignature>() : comps.Select(CompSignature.Of)
+                .Where(signature => startupRules.Any(rule => rule.Matches(signature))).ToArray();
+        }
+
+        internal static string FirstRaceDifference(ThingDef original, ThingDef sentient, StartupCompMods mods, out bool hasVefExtra)
+        {
+            DmsRaceKind dmsKind = DeadMansSwitchCompat.KindOfSentient(sentient);
+            return FirstRaceDifference(original, sentient, SentientMechRegistry.StartupCompSignaturesAtCloning(original, sentient),
+                mods, signature => SentientCompRules.IsRemovedFromSentient(dmsKind, signature), out hasVefExtra);
+        }
+
+        public static string FirstRaceDifference(ThingDef original, ThingDef sentient, IReadOnlyList<CompSignature> atCloning,
+            StartupCompMods mods, Func<CompSignature, bool> isAllowedRemoval, out bool hasVefExtra)
+        {
+            if (atCloning == null)
+            {
+                string drift = FirstDifference(original.comps, sentient.comps, isAllowedRemoval, out hasVefExtra);
+                return "Missing clone-time record of audited comp signatures." + (drift == null ? "" : " " + drift);
+            }
+            if (mods == StartupCompMods.None)
+            {
+                return FirstDifference(original.comps, sentient.comps, isAllowedRemoval, out hasVefExtra);
+            }
+
+            var source = (original.comps ?? new List<CompProperties>()).Select(CompSignature.Of).ToList();
+            var clone = (sentient.comps ?? new List<CompProperties>()).Select(CompSignature.Of).ToList();
+            string WithSequences(string problem) => problem + " Original (" + source.Count + "): " + Format(source)
+                + ". Sentient (" + clone.Count + "): " + Format(clone) + ".";
+
+            hasVefExtra = false;
+            if (clone.Count(signature => signature.IsSentientRecharge) != 1)
+            {
+                return WithSequences("Expected exactly one sentient recharge comp.");
+            }
+            int rechargeIndex = clone.FindIndex(signature => signature.IsSentientRecharge);
+            var lateSource = new Dictionary<int, StartupCompRule>();
+            var lateClone = new Dictionary<int, StartupCompRule>();
+            foreach (StartupCompRule rule in startupRules)
+            {
+                if ((mods & rule.Mod) == 0)
+                {
+                    continue;
+                }
+                if (source.Any(rule.IsMismatched) || clone.Any(rule.IsMismatched))
+                {
+                    return WithSequences("Mismatched properties or comp class for " + rule.Description + ".");
+                }
+                int inheritedCount = atCloning.Count(rule.Matches);
+                if (inheritedCount > 1)
+                {
+                    return WithSequences("Duplicate inherited entries for " + rule.Description + " at clone time.");
+                }
+                int sourceCount = source.Count(rule.Matches);
+                int cloneCount = clone.Count(rule.Matches);
+                int expectedSourceCount = inheritedCount == 1 || rule.AppliesTo(original) ? 1 : 0;
+                int expectedCloneCount = inheritedCount == 1 || rule.AppliesTo(sentient) ? 1 : 0;
+                if (sourceCount != expectedSourceCount || cloneCount != expectedCloneCount)
+                {
+                    return WithSequences("Expected " + expectedSourceCount + " original and " + expectedCloneCount + " sentient entries for "
+                        + rule.Description + ", found " + sourceCount + " and " + cloneCount + ".");
+                }
+                if (inheritedCount != 0 || expectedCloneCount == 0)
+                {
+                    continue;
+                }
+
+                int cloneIndex = clone.FindIndex(rule.Matches);
+                if (cloneIndex <= rechargeIndex)
+                {
+                    return WithSequences("Startup addition " + rule.Description + " must follow the sentient recharge comp.");
+                }
+                lateClone.Add(cloneIndex, rule);
+                if (expectedSourceCount == 1)
+                {
+                    lateSource.Add(source.FindIndex(rule.Matches), rule);
+                }
+            }
+
+            StartupCompRule[] sharedSource = lateSource.OrderBy(entry => entry.Key).Select(entry => entry.Value).ToArray();
+            StartupCompRule[] sharedClone = lateClone.OrderBy(entry => entry.Key).Select(entry => entry.Value).Where(sharedSource.Contains).ToArray();
+            for (int i = 0; i < sharedSource.Length; i++)
+            {
+                if (sharedSource[i] != sharedClone[i])
+                {
+                    return WithSequences("Shared startup additions are reordered: expected " + sharedSource[i].Description
+                        + " but found " + sharedClone[i].Description + ".");
+                }
+            }
+            string difference = FirstDifference(
+                original.comps?.Where((_, index) => !lateSource.ContainsKey(index)).ToList(),
+                sentient.comps?.Where((_, index) => !lateClone.ContainsKey(index)).ToList(),
+                isAllowedRemoval, out hasVefExtra);
+            return difference == null ? null : WithSequences(difference);
+        }
 
         public static string FirstDifference(IList<CompProperties> original, IList<CompProperties> sentient, out bool hasVefExtra)
         {

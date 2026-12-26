@@ -108,6 +108,7 @@ namespace Mechanoid_Sentience
                 return;
             }
             Type tab = AccessTools.TypeByName("IsekaiLeveling.UI.ITab_IsekaiStats");
+            StartupCompMods startupCompMods = CompListComparer.ActiveStartupMods();
             int races = 0;
             foreach (ThingDef sentient in SentientMechRegistry.SentientRaces)
             {
@@ -118,8 +119,7 @@ namespace Mechanoid_Sentience
                 Check(originalMob == 1, original.defName + " (ordinary) has one creature rank property (" + originalMob + ")");
                 Check(sentientMob == 0 && IsekaiLevelingCompat.HumanlikePropertyCount(sentient) == 1, sentient.defName + " has no creature rank property and one humanlike one");
                 Check(IsekaiLevelingCompat.HumanlikePropertyCount(original) == 0, original.defName + " (ordinary) has no humanlike property");
-                DmsRaceKind dmsKind = DeadMansSwitchCompat.KindOfSentient(sentient);
-                string drift = CompListComparer.FirstDifference(original.comps, sentient.comps, s => SentientCompRules.IsRemovedFromSentient(dmsKind, s), out _);
+                string drift = CompListComparer.FirstRaceDifference(original, sentient, startupCompMods, out _);
                 Check(drift == null, sentient.defName + " has no comp drift" + (drift == null ? "" : ": " + drift));
                 Check(tab != null && sentient.inspectorTabsResolved != null && sentient.inspectorTabsResolved.Any(t => t.GetType() == tab), sentient.defName + " has Isekai's humanlike Status tab");
             }
