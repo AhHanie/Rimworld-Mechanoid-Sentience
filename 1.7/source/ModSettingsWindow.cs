@@ -13,6 +13,10 @@ namespace Mechanoid_Sentience
                 "MechanoidSentience.EnableSpontaneousAwakening".Translate(),
                 ref ModSettings.EnableSpontaneousAwakening,
                 "MS.Legacy.SpontaneousTooltip".Translate());
+            listing.CheckboxLabeled(
+                "MechanoidSentience.AllowSentientMechsInClusters".Translate(),
+                ref ModSettings.AllowSentientMechsInClusters,
+                "MechanoidSentience.AllowSentientMechsInClustersTooltip".Translate());
             string portraitTooltip = CustomPortraitsCompat.IsEnabled
                 ? "MechanoidSentience.UseCloseUpPortraitsCustomPortraitsTooltip"
                 : "MechanoidSentience.UseCloseUpPortraitsTooltip";

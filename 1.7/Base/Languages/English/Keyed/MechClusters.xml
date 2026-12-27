@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+    <MechanoidSentience.AllowSentientMechsInClusters>Allow sentient mechs in mech clusters</MechanoidSentience.AllowSentientMechsInClusters>
+    <MechanoidSentience.AllowSentientMechsInClustersTooltip>Allows sentient mechanoids to arrive with mech clusters. Changes apply the next time a cluster's mechs are generated.</MechanoidSentience.AllowSentientMechsInClustersTooltip>
+</LanguageData>
