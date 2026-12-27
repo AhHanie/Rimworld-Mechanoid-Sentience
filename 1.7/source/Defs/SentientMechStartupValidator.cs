@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using RimWorld;
@@ -10,7 +9,6 @@ namespace Mechanoid_Sentience
     public static class SentientMechStartupValidator
     {
         private static bool validated;
-        private static int vefExtras;
         private static int dmsRaces;
         private static readonly HashSet<string> warnedMissingRecipes = new HashSet<string>();
 
@@ -30,7 +28,6 @@ namespace Mechanoid_Sentience
             SentientMechRegistry.EnsureIndexTableCurrent();
             SentientMechWeaponRules.Rebuild(logProblems: true);
             SeneshaCompat.PreferServiceWorkGivers();
-            StartupCompMods startupCompMods = CompListComparer.ActiveStartupMods();
             int checkedPairs = 0;
             foreach (ThingDef sentient in SentientMechRegistry.SentientRaces)
             {
@@ -51,7 +48,7 @@ namespace Mechanoid_Sentience
                         Log.Warning("[Mechanoid Sentience] " + original.defName + " (" + originalKind + "): " + finding + ".");
                     }
                 }
-                foreach (string problem in RaceProblems(original, sentient, startupCompMods))
+                foreach (string problem in RaceProblems(original, sentient))
                 {
                     Log.Error("[Mechanoid Sentience] " + sentient.defName + ": " + problem);
                 }
@@ -70,10 +67,10 @@ namespace Mechanoid_Sentience
                     Log.Error("[Mechanoid Sentience] " + sentientKind.defName + ": " + problem);
                 }
             }
-            Logger.Message("Validated " + checkedPairs + " sentient mechanoid race(s)" + (vefExtras > 0 ? " (" + vefExtras + " with the optional VEF ability comp)" : "") + (dmsRaces > 0 ? " (" + dmsRaces + " Fortified mech race(s))" : "") + (psycheRaces > 0 ? " (" + psycheRaces + " with a Rimpsyche psyche, nonsexual)" : "") + ".");
+            Logger.Message("Validated " + checkedPairs + " sentient mechanoid race(s)" + (dmsRaces > 0 ? " (" + dmsRaces + " Fortified mech race(s))" : "") + (psycheRaces > 0 ? " (" + psycheRaces + " with a Rimpsyche psyche, nonsexual)" : "") + ".");
         }
 
-        private static IEnumerable<string> RaceProblems(ThingDef original, ThingDef sentient, StartupCompMods startupCompMods)
+        private static IEnumerable<string> RaceProblems(ThingDef original, ThingDef sentient)
         {
             RaceProperties o = original.race;
             RaceProperties s = sentient.race;
@@ -127,19 +124,11 @@ namespace Mechanoid_Sentience
                     yield return problem;
                 }
             }
-            if (sentient.GetCompProperties<CompProperties_OverseerSubject>() != null)
-            {
-                yield return "still has the overseer subject comp";
-            }
             DmsRaceKind dmsKind = DeadMansSwitchCompat.KindOfSentient(sentient);
-            string compDifference = CompListComparer.FirstRaceDifference(original, sentient, startupCompMods, out bool hasVefExtra);
-            if (compDifference != null)
+            foreach (string problem in CompListComparer.FindProblems(original.comps, sentient.comps,
+                signature => SentientCompRules.IsRemovedFromSentient(dmsKind, signature), original.defName, sentient.defName))
             {
-                yield return "comp list differs from " + original.defName + ". " + compDifference;
-            }
-            else if (hasVefExtra)
-            {
-                vefExtras++;
+                yield return problem;
             }
             foreach (string problem in IsekaiLevelingCompat.RaceProblems(sentient))
             {
@@ -148,13 +137,6 @@ namespace Mechanoid_Sentience
             if (dmsKind == DmsRaceKind.HumanlikeAutomatroid && (sentient.inspectorTabs == null || !sentient.inspectorTabs.Contains(typeof(ITab_Pawn_Character)) || !sentient.inspectorTabs.Contains(typeof(ITab_Pawn_Social))))
             {
                 yield return "Fortified humanlike mech lacks the Character or Social tab";
-            }
-            foreach (CompProperties comp in sentient.comps ?? new List<CompProperties>())
-            {
-                if (comp.compClass == null)
-                {
-                    yield return "comp with null class";
-                }
             }
             if (sentient.GetModExtension<SentientMechExtension>()?.originalDefName != original.defName)
             {

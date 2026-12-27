@@ -108,7 +108,6 @@ namespace Mechanoid_Sentience
                 return;
             }
             Type tab = AccessTools.TypeByName("IsekaiLeveling.UI.ITab_IsekaiStats");
-            StartupCompMods startupCompMods = CompListComparer.ActiveStartupMods();
             int races = 0;
             foreach (ThingDef sentient in SentientMechRegistry.SentientRaces)
             {
@@ -119,8 +118,9 @@ namespace Mechanoid_Sentience
                 Check(originalMob == 1, original.defName + " (ordinary) has one creature rank property (" + originalMob + ")");
                 Check(sentientMob == 0 && IsekaiLevelingCompat.HumanlikePropertyCount(sentient) == 1, sentient.defName + " has no creature rank property and one humanlike one");
                 Check(IsekaiLevelingCompat.HumanlikePropertyCount(original) == 0, original.defName + " (ordinary) has no humanlike property");
-                string drift = CompListComparer.FirstRaceDifference(original, sentient, startupCompMods, out _);
-                Check(drift == null, sentient.defName + " has no comp drift" + (drift == null ? "" : ": " + drift));
+                var problems = CompListComparer.FindProblems(original.comps, sentient.comps,
+                    signature => SentientCompRules.IsRemovedFromSentient(DeadMansSwitchCompat.KindOfSentient(sentient), signature));
+                Check(problems.Count == 0, sentient.defName + " passes comp validation. " + string.Join(" ", problems));
                 Check(tab != null && sentient.inspectorTabsResolved != null && sentient.inspectorTabsResolved.Any(t => t.GetType() == tab), sentient.defName + " has Isekai's humanlike Status tab");
             }
             Check(races > 0, "checked " + races + " sentient races");
@@ -176,15 +176,21 @@ namespace Mechanoid_Sentience
             bool Removal(CompSignature s) => SentientCompRules.IsRemovedFromSentient(DmsRaceKind.None, s);
             var original = new List<CompProperties> { new CompProperties_OverseerSubject(), mobProps };
             var recharge = new CompProperties_SentientRecharge();
-            Check(CompListComparer.FirstDifference(original, new List<CompProperties> { recharge, humanProps }, Removal, out _) == null, "a clone with one humanlike comp matches an original with the creature comp");
-            Check(CompListComparer.FirstDifference(original, new List<CompProperties> { recharge }, Removal, out _) == null, "a clone without it also passes the generic comparison (presence is the validator's job)");
-            Check(CompListComparer.FirstDifference(original, new List<CompProperties> { recharge, humanProps, new CompProperties_SentientRecharge() }, Removal, out _) != null, "a duplicate recharge comp is still reported");
-            Check(CompListComparer.FirstDifference(original, new List<CompProperties> { recharge, humanProps, (CompProperties)Activator.CreateInstance(humanProps.GetType()) }, Removal, out _) != null, "a duplicate humanlike comp is reported");
-            Check(CompListComparer.FirstDifference(original, new List<CompProperties> { recharge, humanProps, (CompProperties)Activator.CreateInstance(mobProps.GetType()) }, Removal, out _) != null, "a creature comp left on the clone is reported");
-            Check(CompListComparer.FirstDifference(original, new List<CompProperties> { (CompProperties)Activator.CreateInstance(mobProps.GetType()), recharge, humanProps }, Removal, out _) != null, "a creature comp inserted ahead of the recharge comp is reported");
-            Check(CompListComparer.FirstDifference(original, new List<CompProperties> { humanProps, recharge }, Removal, out _) != null, "a humanlike comp ahead of the recharge comp is reported (the generator appends it after)");
-            Check(CompListComparer.FirstDifference(original, new List<CompProperties> { humanProps }, Removal, out _) != null, "a missing recharge comp is still reported");
-            Check(CompListComparer.FirstDifference(original, new List<CompProperties> { recharge, humanProps, new CompProperties() }, Removal, out _) != null, "an unknown extra comp is still reported");
+            var clone = new ThingDef { comps = new List<CompProperties> { humanProps, recharge } };
+            Check(CompListComparer.FindProblems(original, clone.comps, Removal).Count == 0
+                && !IsekaiLevelingCompat.RaceProblems(clone).Any(), "one humanlike comp ahead of recharge passes");
+            clone.comps.Add(new CompProperties { compClass = typeof(CompForbiddable) });
+            Check(CompListComparer.FindProblems(original, clone.comps, Removal).Count == 0, "a valid extra comp passes");
+            clone.comps.Add((CompProperties)Activator.CreateInstance(humanProps.GetType()));
+            Check(CompListComparer.FindProblems(original, clone.comps, Removal).Count == 0
+                && IsekaiLevelingCompat.RaceProblems(clone).Single().Contains("2 Isekai Leveling progression"), "dedicated validation reports two humanlike comps");
+            clone.comps.RemoveAt(clone.comps.Count - 1);
+            clone.comps.Remove(humanProps);
+            Check(IsekaiLevelingCompat.RaceProblems(clone).Single().Contains("0 Isekai Leveling progression"), "dedicated validation reports missing humanlike progression");
+            clone.comps.Add(humanProps);
+            clone.comps.Insert(0, mobProps);
+            Check(CompListComparer.FindProblems(original, clone.comps, Removal).Single().Contains(IsekaiLevelingCompat.MobRankPropsName)
+                && !IsekaiLevelingCompat.RaceProblems(clone).Any(), "a creature comp ahead of recharge is reported once");
         }
 
         public static void Run(Func<string, Pawn> spawn)

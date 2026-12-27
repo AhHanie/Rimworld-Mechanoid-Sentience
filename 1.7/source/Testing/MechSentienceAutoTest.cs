@@ -453,7 +453,7 @@ namespace Mechanoid_Sentience
             {
                 TameableEntitiesAutoTest.Run(Spawn);
             }
-            Log.Message("AUTOTEST info [KCB] Mini Expeditions active=" + (HarmonyLib.AccessTools.TypeByName(CompListComparer.ExpeditionPropsTypeName) != null));
+            Log.Message("AUTOTEST info [KCB] Mini Expeditions active=" + (HarmonyLib.AccessTools.TypeByName(ExpeditionAutoTest.PropsTypeName) != null));
             ExpeditionAutoTest.RunPure();
             Log.Message("AUTOTEST info Hacking Expansion active=" + HackingExpansionCompat.IsActive + ", Glittertech Expansion active=" + GlittertechExpansionCompat.IsActive);
             if (HackingExpansionCompat.IsActive)
@@ -728,12 +728,12 @@ namespace Mechanoid_Sentience
                 return;
             }
 
-            StartupCompMods startupCompMods = CompListComparer.ActiveStartupMods();
             foreach (ThingDef race in new[] { original, ThingDef.Named("Mech_BlackMilitor") })
             {
                 ThingDef clone = SentientMechRegistry.SentientOf(race);
-                Check(clone != null && CompListComparer.FirstRaceDifference(race, clone, startupCompMods, out _) == null,
-                    "GD3: " + race.defName + " keeps the expected comp sequence");
+                Check(clone != null && CompListComparer.FindProblems(race.comps, clone.comps,
+                    signature => SentientCompRules.IsRemovedFromSentient(DeadMansSwitchCompat.KindOfSentient(clone), signature)).Count == 0,
+                    "GD3: " + race.defName + " keeps the required comps");
             }
             int[] TurretIds(ThingDef race) => race.comps.Where(c => c.GetType().FullName == "GD3.CompProperties_AnnihilatorTurretGun")
                 .Select(c => (int)HarmonyLib.AccessTools.Field(c.GetType(), "ID").GetValue(c)).ToArray();

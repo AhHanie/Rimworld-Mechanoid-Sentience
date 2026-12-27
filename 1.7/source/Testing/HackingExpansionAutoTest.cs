@@ -62,17 +62,17 @@ namespace Mechanoid_Sentience
 
             bool Removal(CompSignature s) => SentientCompRules.IsRemovedFromSentient(DmsRaceKind.None, s);
             var original = new List<CompProperties> { new CompProperties_OverseerSubject(), hackable, dataSource };
-            var cleanClone = new List<CompProperties> { new CompProperties_OverseerSubject(), new CompProperties_SentientRecharge() };
-            Check(CompListComparer.FirstDifference(original, cleanClone, Removal, out _) == null, "a clone without the pair matches an original that has it");
-            Check(CompListComparer.FirstDifference(new List<CompProperties> { new CompProperties_OverseerSubject() }, cleanClone, Removal, out _) == null, "a clone matches an original that never had the pair (mech hacking disabled)");
+            var cleanClone = new List<CompProperties> { new CompProperties_SentientRecharge() };
+            Check(CompListComparer.FindProblems(original, cleanClone, Removal).Count == 0, "a clone without the pair matches an original that has it");
+            Check(CompListComparer.FindProblems(new List<CompProperties> { new CompProperties_OverseerSubject() }, cleanClone, Removal).Count == 0, "a clone matches an original that never had the pair (mech hacking disabled)");
 
             var clonePairAfterRecharge = new List<CompProperties>(cleanClone) { new USH_HE.CompProperties_MechanoidHackable(), new USH_HE.CompProperties_DataSourceProtected() };
-            Check(CompListComparer.FirstDifference(original, clonePairAfterRecharge, Removal, out _) != null, "a clone that kept the pair is reported as drift");
+            Check(CompListComparer.FindProblems(original, clonePairAfterRecharge, Removal).Count == 2, "both forbidden signatures left on a clone are reported");
             var cloneDuplicate = new List<CompProperties>(cleanClone) { new USH_HE.CompProperties_MechanoidHackable(), new USH_HE.CompProperties_MechanoidHackable() };
-            Check(CompListComparer.FirstDifference(original, cloneDuplicate, Removal, out _) != null, "a duplicate hack comp on a clone is reported");
+            Check(CompListComparer.FindProblems(original, cloneDuplicate, Removal).Count == 1, "a repeated forbidden signature on a clone is reported once");
             var cloneUnrelated = new List<CompProperties>(cleanClone) { new ForeignHackable() };
-            Check(CompListComparer.FirstDifference(original, cloneUnrelated, Removal, out _) != null, "an unrelated extra comp is still reported");
-            Check(CompListComparer.FirstDifference(original, new List<CompProperties> { new CompProperties_OverseerSubject() }, Removal, out _) != null, "a missing recharge comp is still reported");
+            Check(CompListComparer.FindProblems(original, cloneUnrelated, Removal).Count == 0, "a valid extra with a different signature is accepted");
+            Check(CompListComparer.FindProblems(original, null, Removal).Any(p => p.Contains("missing sentient recharge")), "a missing recharge comp is still reported");
         }
     }
 }

@@ -150,14 +150,17 @@ namespace Mechanoid_Sentience
             Find.WorldPawns.PassToWorld(generated, RimWorld.Planet.PawnDiscardDecideMode.Discard);
 
             ThingDef sentientRace = ordinary.def;
-            Check(CompListComparer.FirstRaceDifference(original.race, sentientRace, CompListComparer.ActiveStartupMods(), out _) == null,
-                "the sentient race's comp list matches the expected sequence");
+            bool Removal(CompSignature signature) => SentientCompRules.IsRemovedFromSentient(DmsRaceKind.None, signature);
+            Check(CompListComparer.FindProblems(original.race.comps, sentientRace.comps, Removal).Count == 0,
+                "the sentient race passes comp validation");
             var both = sentientRace.comps.ToList();
             both.Add(new CompProperties_SentientApocritonCoreRecharge());
-            Check(CompListComparer.FirstDifference(original.race.comps, both, out _) != null, "the comparer rejects the passive and the core based clock together");
+            Check(CompListComparer.FindProblems(original.race.comps, both, Removal).Any(p => p.Contains("charge the same ability")),
+                "the comparer rejects the passive and the core based clock together");
             var twice = sentientRace.comps.ToList();
             twice.Add(new CompProperties_SentientApocritonPassiveRecharge());
-            Check(CompListComparer.FirstDifference(original.race.comps, twice, out _) != null, "the comparer rejects a duplicate passive clock");
+            Check(CompListComparer.FindProblems(original.race.comps, twice, Removal).Any(p => p.Contains("duplicate Apocriton passive recharge clock")),
+                "the comparer rejects a duplicate passive clock");
 
             Pawn rolledBack = Spawn("Mech_Apocriton");
             int rolledBackComps = rolledBack.AllComps.Count;

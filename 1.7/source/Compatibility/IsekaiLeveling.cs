@@ -239,10 +239,6 @@ namespace Mechanoid_Sentience
             {
                 yield return "has " + humanlike + " Isekai Leveling progression comp properties (" + HumanlikePropsName + "), expected exactly 1";
             }
-            if (sentient.comps != null && sentient.comps.Any(c => IsMobRankComp(CompSignature.Of(c))))
-            {
-                yield return "still has the Isekai Leveling creature rank comp (" + MobRankPropsName + "); a sentient mechanoid is humanlike and uses " + HumanlikeCompName + " instead";
-            }
         }
 
         public static bool Bind()

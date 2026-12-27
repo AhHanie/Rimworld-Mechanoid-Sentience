@@ -14,6 +14,7 @@ namespace Mechanoid_Sentience
         private const string Vco = "VanillaCombatOverhaul.";
         private const string MeleeMode = "VMM_VanillaMeleeModes.Comps.VMM_PawnCompMeleeMode";
         private const string HandDrawer = "ShowMeYourHands.HandDrawer";
+        private const string VefAbilities = "VEF.Abilities.CompAbilities";
         private const string LoadoutJob = Vco + "JobGiver_Loadout";
         private static readonly (string Comp, string Member, string Setter, string Value)[] modes =
         {
@@ -32,14 +33,14 @@ namespace Mechanoid_Sentience
 
         internal static void Run(Func<string, Pawn> spawn)
         {
-            StartupCompMods active = CompListComparer.ActiveStartupMods();
-            bool hands = (active & StartupCompMods.ShowMeYourHands) != 0;
-            bool vco = (active & StartupCompMods.VanillaCombatOverhaul) != 0;
-            bool melee = (active & StartupCompMods.VanillaMeleeModes) != 0;
+            bool hands = ModsConfig.IsActive("Mlie.ShowMeYourHands");
+            bool vco = ModsConfig.IsActive(VanillaCombatOverhaulCompat.PackageId);
+            bool melee = ModsConfig.IsActive("Aliza.VanillaMeleeModes");
+            bool vef = ModsConfig.IsActive("OskarPotocki.VanillaFactionsExpanded.Core");
             Log.Message("AUTOTEST info combat mods Show Me Your Hands=" + hands + ", Vanilla Combat Overhaul=" + vco
-                + ", Vanilla Melee Modes=" + melee);
+                + ", Vanilla Melee Modes=" + melee + ", Vanilla Expanded Framework=" + vef);
             ThinkNode loadout = CheckThinkTrees(vco);
-            if (active == StartupCompMods.None)
+            if (!hands && !vco && !melee && !vef)
             {
                 return;
             }
@@ -50,9 +51,9 @@ namespace Mechanoid_Sentience
                 ThingDef clone = SentientMechRegistry.SentientOf(source);
                 CompProperties[] sourceBefore = source.comps.ToArray();
                 CompProperties[] cloneBefore = clone.comps.ToArray();
-                string difference = CompListComparer.FirstRaceDifference(source, clone, active, out _);
-                Check(difference == null && CompListComparer.FirstRaceDifference(source, clone, active, out _) == null,
-                    defName + " comp lists agree: " + (difference ?? "all expected"));
+                var problems = CompListComparer.FindProblems(source.comps, clone.comps,
+                    signature => SentientCompRules.IsRemovedFromSentient(DeadMansSwitchCompat.KindOfSentient(clone), signature));
+                Check(problems.Count == 0, defName + " comp coverage and constraints pass validation. " + string.Join(" ", problems));
                 Check(sourceBefore.Zip(source.comps, ReferenceEquals).All(same => same)
                     && cloneBefore.Zip(clone.comps, ReferenceEquals).All(same => same)
                     && source.comps.Count == sourceBefore.Length && clone.comps.Count == cloneBefore.Length,
@@ -62,8 +63,8 @@ namespace Mechanoid_Sentience
             sharedTypes = new[] { hands ? HandDrawer : null, vco ? Vco + "CompFireMode" : null,
                 vco ? Vco + "CompHeightTarget" : null, melee ? MeleeMode : null }.Where(name => name != null)
                 .Select(AccessTools.TypeByName).ToArray();
-            cloneOnlyTypes = vco ? new[] { AccessTools.TypeByName(Vco + "CompSuppression"), AccessTools.TypeByName(Vco + "CompLoadout") }
-                : Array.Empty<Type>();
+            cloneOnlyTypes = new[] { vco ? Vco + "CompSuppression" : null, vco ? Vco + "CompLoadout" : null, vef ? VefAbilities : null }
+                .Where(name => name != null).Select(AccessTools.TypeByName).ToArray();
             bool resolved = sharedTypes.Concat(cloneOnlyTypes).All(type => type != null);
             Check(resolved, "active combat comp types resolve from the installed mods");
             if (!resolved)
@@ -343,7 +344,7 @@ namespace Mechanoid_Sentience
         {
             Check(SentientMechRegistry.IsSentient(pawn) && pawn.AllComps.OfType<CompSentientRecharge>().Count() == 1
                 && sharedTypes.Concat(cloneOnlyTypes).All(type => pawn.AllComps.Count(comp => comp.GetType() == type) == 1),
-                label + " has one of each expected combat comp and one recharge comp");
+                label + " has one of each expected mod comp and one recharge comp");
         }
 
         private static void SetModes(Pawn pawn)
