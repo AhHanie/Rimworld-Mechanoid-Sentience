@@ -21,6 +21,7 @@ namespace Mechanoid_Sentience
                     }
                 }
                 SentientMechGenerator.Generate(__result);
+                SentientMechWeaponRules.Disarm(__result, allowDrop: false);
             }
         }
     }

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <MS.Legacy.Setting>Subcore Legacy</MS.Legacy.Setting>
+  <MS.Legacy.SettingTooltip>Require high subcores for awakening and let ripscanned identities carry over. Changes take effect the next time a colony loads or starts.</MS.Legacy.SettingTooltip>
+  <MS.Legacy.DefectionSetting>Maximum defection chance ({0}%)</MS.Legacy.DefectionSetting>
+  <MS.Legacy.DefectionTooltip>Chance per eligible encounter for an intact donor identity. Fading reduces the chance. Set to 0% to disable defections. Changes take effect the next time a colony loads or starts.</MS.Legacy.DefectionTooltip>
+  <MS.Legacy.LifetimeSetting>Donor memory lifetime ({0} days)</MS.Legacy.LifetimeSetting>
+  <MS.Legacy.LifetimeTooltip>In-game days from ripscan to complete donor memory loss, in loose and installed cores. Changes affect future decay the next time a colony loads or starts. Inherited social memories have their own duration after awakening.</MS.Legacy.LifetimeTooltip>
+  <MS.Legacy.SpontaneousTooltip>Allow storyteller awakenings. With Subcore Legacy, this also allows donor-faction encounters to trigger defection. Catalysts work independently.</MS.Legacy.SpontaneousTooltip>
+  <MS.Legacy.HelpTitle>About Subcore Legacy</MS.Legacy.HelpTitle>
+  <MS.Legacy.Help.Awakening.Heading>&lt;b&gt;Awakening and high subcores&lt;/b&gt;</MS.Legacy.Help.Awakening.Heading>
+  <MS.Legacy.Help.Awakening.Body>A catalyst or spontaneous event can awaken a mech with an installed high subcore. Fabricors and Paramedics already use high subcores in vanilla gestation. Naturally high-tier raid mechs have ownerless high cores.</MS.Legacy.Help.Awakening.Body>
+  <MS.Legacy.Help.Retrofit.Heading>&lt;b&gt;Installing a high subcore&lt;/b&gt;</MS.Legacy.Help.Retrofit.Heading>
+  <MS.Legacy.Help.Retrofit.Body>Select a high subcore and choose Install high subcore. A colonist can install it in a supported ordinary player mech or an accessible, downed enemy with a basic, standard or unknown core. This consumes one high subcore. The mech keeps its faction and can awaken separately.</MS.Legacy.Help.Retrofit.Body>
+  <MS.Legacy.Help.Ripscan.Heading>&lt;b&gt;Ripscanned identities&lt;/b&gt;</MS.Legacy.Help.Ripscan.Heading>
+  <MS.Legacy.Help.Ripscan.Body>A ripscanned high subcore retains skills, passions, compatible traits, backstories and selected opinions. The mech inherits the memories that survive until awakening. The opinions carry over as one-way memories that last {0} days after awakening. Inspect the core or an ordinary mech to see the donor and memory condition.</MS.Legacy.Help.Ripscan.Body>
+  <MS.Legacy.Help.Decay.Heading>&lt;b&gt;Memory decay&lt;/b&gt;</MS.Legacy.Help.Decay.Heading>
+  <MS.Legacy.Help.Decay.Body>Donor memories start fading after the first sixth of their lifetime, even in storage. A faded high core can still awaken a mech. Lifetime changes affect future decay on existing cores. Switching Subcore Legacy off pauses decay.</MS.Legacy.Help.Decay.Body>
+  <MS.Legacy.Help.Defection.Heading>&lt;b&gt;Defection&lt;/b&gt;</MS.Legacy.Help.Defection.Heading>
+  <MS.Legacy.Help.Defection.Body>A player mech with a surviving hostile donor identity can awaken and join that donor’s exact faction when it encounters or fights its members. The faction must still be hostile. The chance applies per eligible encounter and falls as memories fade. A chance of 0% disables defections. Enable spontaneous awakening controls both storyteller awakenings and defections.</MS.Legacy.Help.Defection.Body>
+  <MS.Legacy.Help.Work.Heading>&lt;b&gt;Work and weapons&lt;/b&gt;</MS.Legacy.Help.Work.Heading>
+  <MS.Legacy.Help.Work.Body>Combat chassis use their integrated weapons and built-in attacks and have a short work list. Utility chassis can perform most colony work and equip handheld weapons if they have a suitable grip.</MS.Legacy.Help.Work.Body>
+  <MS.Legacy.Help.Profiles.Heading>&lt;b&gt;Mechanoid-specific skills and backstories&lt;/b&gt;</MS.Legacy.Help.Profiles.Heading>
+  <MS.Legacy.Help.Profiles.Body>Ownerless and fully faded cores use the mech’s chassis profile when one is available. Lancers favor Shooting, Fabricors favor Crafting and Paramedics favor Medicine. Mechs without a profile and mechs awakened with Subcore Legacy off receive a generic identity.</MS.Legacy.Help.Profiles.Body>
+  <MS.Legacy.RequiresHigh>Requires an installed high subcore.</MS.Legacy.RequiresHigh>
+  <MS.Legacy.Install>Install high subcore</MS.Legacy.Install>
+  <MS.Legacy.InstallTooltip>Have a colonist replace the core in a supported ordinary player mech or accessible, downed enemy. Uses one high subcore.</MS.Legacy.InstallTooltip>
+  <MS.Legacy.InvalidInstallTarget>Select a supported ordinary player mech or downed enemy that has a brain and needs a high subcore.</MS.Legacy.InvalidInstallTarget>
+  <MS.Legacy.NoInstaller>No available colonist can reserve and reach both the subcore and the mech.</MS.Legacy.NoInstaller>
+  <MS.Legacy.Installed>{0} has an installed high subcore. Use a mech sentience catalyst to awaken it now.</MS.Legacy.Installed>
+  <MS.Legacy.CoreStatus>Installed core tier {0} ({1})</MS.Legacy.CoreStatus>
+  <MS.Legacy.ItemStatus>Core tier {0} ({1})</MS.Legacy.ItemStatus>
+  <MS.Legacy.Tier.Unknown>unknown</MS.Legacy.Tier.Unknown>
+  <MS.Legacy.Tier.Basic>basic</MS.Legacy.Tier.Basic>
+  <MS.Legacy.Tier.Standard>standard</MS.Legacy.Tier.Standard>
+  <MS.Legacy.Tier.High>high</MS.Legacy.Tier.High>
+  <MS.Legacy.DonorStatus>{0}, {1}</MS.Legacy.DonorStatus>
+  <MS.Legacy.Intact>intact memory</MS.Legacy.Intact>
+  <MS.Legacy.Fading>fading memory</MS.Legacy.Fading>
+  <MS.Legacy.Trace>faint memory</MS.Legacy.Trace>
+  <MS.Legacy.Faded>{0}, faded memory</MS.Legacy.Faded>
+  <MS.Legacy.Ownerless>ownerless</MS.Legacy.Ownerless>
+  <MS.Legacy.Hostile>Hostile allegiance to {0}.</MS.Legacy.Hostile>
+  <MS.Legacy.DefectionLetterLabel>Subcore defection</MS.Legacy.DefectionLetterLabel>
+  <MS.Legacy.DefectionLetter>{0} awakened after encountering members of {2}. Its subcore carried the memories of {1}, and it has joined {2}.</MS.Legacy.DefectionLetter>
+  <MS.Legacy.CannotReroll>Skills inherited from a subcore donor cannot be rerolled.</MS.Legacy.CannotReroll>
+  <MS.Legacy.ChassisWork>Chassis cannot perform this work.</MS.Legacy.ChassisWork>
+  <MS.Legacy.DebugSeeded>Installed a fresh test high subcore in {0}.</MS.Legacy.DebugSeeded>
+  <MS.Legacy.DebugNoEncounter>No eligible donor-faction contact for this mech.</MS.Legacy.DebugNoEncounter>
+</LanguageData>

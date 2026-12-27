@@ -26,7 +26,7 @@ namespace Mechanoid_Sentience
                 canTargetAnimals = true,
                 canTargetHumans = false,
                 canTargetMechs = true,
-                validator = target => target.Thing is Pawn pawn && SentientMechConverter.CanConvert(pawn).Accepted
+                validator = target => target.Thing is Pawn pawn && pawn.RaceProps.IsMechanoid
             };
         }
 

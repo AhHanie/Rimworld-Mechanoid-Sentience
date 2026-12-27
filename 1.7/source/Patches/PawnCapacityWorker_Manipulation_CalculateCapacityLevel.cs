@@ -20,7 +20,15 @@ namespace Mechanoid_Sentience
             {
                 return;
             }
-            __result = pawn.health.capacities.GetLevel(PawnCapacityDefOf.Consciousness);
+            SubcoreChassisPolicy policy = SubcoreChassisPolicy.ActiveFor(pawn);
+            if (policy == null)
+            {
+                __result = pawn.health.capacities.GetLevel(PawnCapacityDefOf.Consciousness);
+            }
+            else if (policy.SyntheticManipulation)
+            {
+                __result = SubcoreChassisPolicy.SyntheticCapacity(diffSet, policy);
+            }
         }
     }
 }

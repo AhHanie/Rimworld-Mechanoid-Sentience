@@ -24,7 +24,7 @@ namespace Mechanoid_Sentience
                 __result = false;
                 return;
             }
-            if (SentientMechWeaponRules.CannotEquipWeapons(pawn))
+            if (!SentientMechWeaponRules.MayEquip(pawn, thing))
             {
                 cantReason = SentientMechWeaponRules.CannotEquipReason(pawn);
                 __result = false;

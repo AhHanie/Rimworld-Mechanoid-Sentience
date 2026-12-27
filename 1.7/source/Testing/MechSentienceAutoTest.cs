@@ -72,11 +72,12 @@ namespace Mechanoid_Sentience
                     Next(Step.Run);
                     try
                     {
+                        Prefs.AutomaticPauseMode = AutomaticPauseMode.Never;
                         ConvertAndRollback();
                         if (catalystTargetId != 0)
                         {
-                            catalystSettingBefore = ModSettings.UseIdentityProfiles;
-                            ModSettings.UseIdentityProfiles = true;
+                            catalystSettingBefore = LegacyGame.Active;
+                            LegacyGame.CurrentGame.SetTestRules(true, chance: 0);
                             catalystModePending = true;
                         }
                     }
@@ -104,7 +105,8 @@ namespace Mechanoid_Sentience
                             Check(targetProfile != null && targetProfile.childhoodBackstories.Contains(target.story.Childhood)
                                 && targetProfile.adulthoodBackstories.Contains(target.story.Adulthood),
                                 "catalyst job converted with the race profile");
-                            ModSettings.UseIdentityProfiles = catalystSettingBefore;
+                            SubcoreLegacyAutoTest.AfterJobs(Find.CurrentMap);
+                            LegacyGame.CurrentGame.SetTestRules(catalystSettingBefore);
                             catalystModePending = false;
                         }
                         Pawn pawn = FindSentient();
@@ -213,6 +215,7 @@ namespace Mechanoid_Sentience
                     break;
                 case Step.Save:
                     RockyAutoTest.MarkLegacyAppearance(Find.CurrentMap);
+                    SubcoreLegacyAutoTest.BeforeSave(Find.CurrentMap);
                     if (GestatableApocritonCompat.IsAvailable)
                     {
                         GestatableApocritonAutoTest.WithLegacyStorageGone(() => GameDataSaveLoader.SaveGame(SaveName));
@@ -248,6 +251,7 @@ namespace Mechanoid_Sentience
                         if (pawn != null)
                         {
                             OutlandGeneticsAutoTest.VerifyAfterLoad(pawn);
+                            SubcoreLegacyAutoTest.AfterReload(Find.CurrentMap);
                             string after = Snapshot(pawn);
                             Check(after == snapshot, "identity unchanged by save and load" + (after == snapshot ? "" : ": " + after));
                             SpeakUpAutoTest.VerifyAfterLoad();
@@ -357,15 +361,15 @@ namespace Mechanoid_Sentience
 
         private static void ConvertAndRollback()
         {
-            bool previousProfileMode = ModSettings.UseIdentityProfiles;
-            ModSettings.UseIdentityProfiles = false;
+            bool previousProfileMode = LegacyGame.Active;
+            LegacyGame.CurrentGame.SetTestRules(false);
             try
             {
                 ConvertAndRollbackCore();
             }
             finally
             {
-                ModSettings.UseIdentityProfiles = previousProfileMode;
+                LegacyGame.CurrentGame.SetTestRules(previousProfileMode);
             }
         }
 
@@ -386,9 +390,10 @@ namespace Mechanoid_Sentience
             string originalDef = converted.def.defName;
             int hediffs = converted.health.hediffSet.hediffs.Count;
             ThingWithComps weapon = converted.equipment?.Primary;
-            ModSettings.UseIdentityProfiles = true;
+            LegacyGame.CurrentGame.SetTestRules(true, chance: 0);
+            SubcoreRecords.Set(converted, new InstalledSubcore { Tier = SubcoreTier.High });
             bool ok = SentientMechConverter.TryConvert(converted, showMessages: false);
-            ModSettings.UseIdentityProfiles = false;
+            LegacyGame.CurrentGame.SetTestRules(false);
             Check(ok, "TryConvert succeeded");
             Check(converted.thingIDNumber == id && converted.Spawned && !converted.Dead, "same pawn, still spawned");
             Check(converted.def.defName == SentientMechRegistry.DefPrefix + originalDef, "def is " + SentientMechRegistry.DefPrefix + originalDef + " (was " + converted.def.defName + ")");
@@ -432,9 +437,10 @@ namespace Mechanoid_Sentience
                 .Select(p => p.thingIDNumber).ToHashSet();
             IncidentParms parms = StorytellerUtility.DefaultParmsNow(IncidentCategoryDefOf.Misc, map);
             parms.forced = true;
-            ModSettings.UseIdentityProfiles = true;
+            LegacyGame.CurrentGame.SetTestRules(true, chance: 0);
+            SubcoreRecords.Set(spare, new InstalledSubcore { Tier = SubcoreTier.High });
             bool fired = DefDatabase<IncidentDef>.GetNamed("MS_MechanoidAwakening").Worker.TryExecute(parms);
-            ModSettings.UseIdentityProfiles = false;
+            LegacyGame.CurrentGame.SetTestRules(false);
             Check(fired && SentientCount(map) == before + 1, "awakening incident converted one more mech (" + before + " -> " + SentientCount(map) + ")");
             Pawn awakened = map.mapPawns.AllPawnsSpawned.FirstOrDefault(p => SentientMechRegistry.IsSentient(p) && !beforeIds.Contains(p.thingIDNumber));
             SentientIdentityProfileExtension awakenedProfile = awakened == null ? null : SentientIdentityProfiles.Resolve(awakened.def);
@@ -483,6 +489,7 @@ namespace Mechanoid_Sentience
             RockyAutoTest.Run(Spawn);
             CheckUnknownBackstories(Spawn);
             CheckIdentityProfiles(Spawn);
+            SubcoreLegacyAutoTest.Run(Spawn);
 
             Log.Message("AUTOTEST info Rimpsyche active=" + RimpsycheAutoTest.IsActive);
             if (RimpsycheAutoTest.IsActive)
@@ -500,6 +507,7 @@ namespace Mechanoid_Sentience
             if (worker != null)
             {
                 Pawn catalystMech = Spawn("Mech_Constructoid");
+                SubcoreRecords.Set(catalystMech, new InstalledSubcore { Tier = SubcoreTier.High });
                 Thing catalyst = ThingMaker.MakeThing(MS_ThingDefOf.MS_MechSentienceCatalyst);
                 GenSpawn.Spawn(catalyst, CellFinder.RandomClosewalkCellNear(worker.Position, map, 3), map);
                 Job job = JobMaker.MakeJob(MS_JobDefOf.MS_ApplyMechSentienceCatalyst, catalystMech, catalyst);
@@ -580,12 +588,12 @@ namespace Mechanoid_Sentience
             }
             else
             {
-                bool previous = ModSettings.UseIdentityProfiles;
+                bool previous = LegacyGame.Active;
                 try
                 {
                     foreach (bool profileMode in new[] { false, true })
                     {
-                        ModSettings.UseIdentityProfiles = profileMode;
+                        LegacyGame.CurrentGame.SetTestRules(profileMode, chance: 0);
                         Faction faction = FactionUtility.DefaultFactionFrom(lancerKind.defaultFactionDef);
                         Pawn lancer = PawnGenerator.GeneratePawn(lancerKind, faction, Find.CurrentMap.Tile);
                         try
@@ -609,7 +617,7 @@ namespace Mechanoid_Sentience
                 }
                 finally
                 {
-                    ModSettings.UseIdentityProfiles = previous;
+                    LegacyGame.CurrentGame.SetTestRules(previous);
                 }
             }
 
@@ -810,8 +818,8 @@ namespace Mechanoid_Sentience
 
         private static void CheckIdentityProfiles(Func<string, Pawn> spawn)
         {
-            bool previous = ModSettings.UseIdentityProfiles;
-            ModSettings.UseIdentityProfiles = true;
+            bool previous = LegacyGame.Active;
+            LegacyGame.CurrentGame.SetTestRules(true, chance: 0);
             try
             {
                 int checkedRaces = 0;
@@ -837,6 +845,7 @@ namespace Mechanoid_Sentience
                         continue;
                     }
                     Pawn pawn = spawn(kind.defName);
+                    SubcoreRecords.Set(pawn, new InstalledSubcore { Tier = SubcoreTier.High });
                     if (!SentientMechConverter.TryConvert(pawn, showMessages: false))
                     {
                         Fail(original.defName + " did not convert in profile mode");
@@ -867,7 +876,7 @@ namespace Mechanoid_Sentience
                             PreferredSkill preferred = profile.preferredSkills.FirstOrDefault(p => p.skill == skill.def);
                             int minLevel = preferred?.minLevel ?? profile.defaultSkillMinLevel;
                             int maxLevel = preferred?.maxLevel ?? profile.defaultSkillMaxLevel;
-                            levelsOk &= skill.Level >= minLevel && skill.Level <= maxLevel;
+                            levelsOk &= skill.levelInt >= minLevel && skill.levelInt <= maxLevel;
                             if (preferred == null)
                             {
                                 passionsOk &= skill.passion == baseline[skill.def];
@@ -918,6 +927,7 @@ namespace Mechanoid_Sentience
                 for (int i = 0; i < 24 && !(childhoodSeen.All(x => x) && adulthoodSeen.All(x => x)); i++)
                 {
                     Pawn pawn = spawn("Mech_Constructoid");
+                    SubcoreRecords.Set(pawn, new InstalledSubcore { Tier = SubcoreTier.High });
                     if (!SentientMechConverter.TryConvert(pawn, showMessages: false))
                     {
                         Fail("constructoid story choice conversion failed");
@@ -959,7 +969,7 @@ namespace Mechanoid_Sentience
             }
             finally
             {
-                ModSettings.UseIdentityProfiles = previous;
+                LegacyGame.CurrentGame.SetTestRules(previous);
             }
         }
 
@@ -1109,7 +1119,7 @@ namespace Mechanoid_Sentience
                 pawn.story.Childhood?.defName,
                 pawn.story.Adulthood?.defName,
                 string.Join(",", pawn.story.traits.allTraits.Select(t => t.def.defName + t.Degree)),
-                string.Join(",", pawn.skills.skills.Select(s => s.def.defName + s.Level + s.passion)),
+                string.Join(",", pawn.skills.skills.Select(s => s.def.defName + s.levelInt + s.passion)),
                 pawn.Faction?.def.defName,
                 pawn.health.hediffSet.hediffs.Count.ToString(),
                 pawn.equipment?.Primary?.def.defName,
@@ -1143,7 +1153,7 @@ namespace Mechanoid_Sentience
         {
             if (catalystModePending)
             {
-                ModSettings.UseIdentityProfiles = catalystSettingBefore;
+                LegacyGame.CurrentGame.SetTestRules(catalystSettingBefore);
                 catalystModePending = false;
             }
             Log.Message("AUTOTEST DONE failures=" + failures);

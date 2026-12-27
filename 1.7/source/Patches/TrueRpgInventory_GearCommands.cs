@@ -1,5 +1,6 @@
 using System.Reflection;
 using HarmonyLib;
+using RimWorld;
 using Verse;
 
 namespace Mechanoid_Sentience
@@ -14,8 +15,13 @@ namespace Mechanoid_Sentience
         public static MethodBase TargetMethod() => TrueRpgInventoryCompat.EquipMethod;
 
         [HarmonyPrefix]
-        public static bool Prefix(Pawn __0)
+        public static bool Prefix(Pawn __0, ThingWithComps __1)
         {
+            if (!SentientMechWeaponRules.MayEquip(__0, __1))
+            {
+                Messages.Message(SentientMechWeaponRules.CannotEquipReason(__0), MessageTypeDefOf.RejectInput, historical: false);
+                return false;
+            }
             ThingWithComps locked = SentientMechUtility.LockedPrimary(__0);
             if (locked == null)
             {
@@ -60,6 +66,11 @@ namespace Mechanoid_Sentience
         [HarmonyPrefix]
         public static bool Prefix(Pawn __0, ThingWithComps __1)
         {
+            if (SubcoreChassisPolicy.ActiveFor(__0) != null && !SentientMechWeaponRules.MayEquip(__0, __1))
+            {
+                Messages.Message(SentientMechWeaponRules.CannotEquipReason(__0), MessageTypeDefOf.RejectInput, historical: false);
+                return false;
+            }
             ThingWithComps locked = SentientMechUtility.LockedPrimary(__0);
             if (locked == null || locked != __1)
             {
@@ -82,6 +93,11 @@ namespace Mechanoid_Sentience
         [HarmonyPrefix]
         public static bool Prefix(Pawn __0)
         {
+            if (!SentientMechWeaponRules.MayEquip(__0, null))
+            {
+                Messages.Message(SentientMechWeaponRules.CannotEquipReason(__0), MessageTypeDefOf.RejectInput, historical: false);
+                return false;
+            }
             ThingWithComps locked = SentientMechUtility.LockedPrimary(__0);
             if (locked == null)
             {

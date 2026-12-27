@@ -10,7 +10,7 @@ namespace Mechanoid_Sentience
         [HarmonyPrefix]
         public static bool Prefix(Pawn pawn, ref Job __result)
         {
-            if (!SentientMechWeaponRules.CannotEquipWeapons(pawn))
+            if (SentientMechWeaponRules.MayEquip(pawn, pawn.mindState?.droppedWeapon))
             {
                 return true;
             }

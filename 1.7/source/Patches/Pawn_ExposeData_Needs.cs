@@ -13,6 +13,11 @@ namespace Mechanoid_Sentience
             {
                 SentientMechNeeds.MigrateLoadedPawn(__instance);
                 SentientMechWeaponRules.Disarm(__instance, allowDrop: false);
+                if (SentientMechRegistry.IsSentient(__instance))
+                {
+                    Pawn_GetDisabledWorkTypes_Subcore.Invalidate(__instance);
+                    __instance.health.capacities.Notify_CapacityLevelsDirty();
+                }
             }
         }
     }

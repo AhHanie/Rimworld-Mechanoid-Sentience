@@ -11,7 +11,7 @@ namespace Mechanoid_Sentience
         [HarmonyPrefix]
         public static bool Prefix(JobDriver_Equip __instance, ref bool __result)
         {
-            if (SentientMechWeaponRules.CannotEquipWeapons(__instance.pawn))
+            if (!SentientMechWeaponRules.MayEquip(__instance.pawn, __instance.job.targetA.Thing))
             {
                 __result = false;
                 return false;

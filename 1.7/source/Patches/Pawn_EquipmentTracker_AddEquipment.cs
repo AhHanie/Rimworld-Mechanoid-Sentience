@@ -14,7 +14,7 @@ namespace Mechanoid_Sentience
             {
                 return true;
             }
-            if (SentientMechWeaponRules.CannotEquipWeapons(___pawn))
+            if (!SentientMechWeaponRules.MayEquip(___pawn, newEq))
             {
                 Logger.Warning(___pawn + " is a sentient mechanoid whose chassis cannot hold weapons and cannot equip " + newEq);
                 PutBack(___pawn, newEq);

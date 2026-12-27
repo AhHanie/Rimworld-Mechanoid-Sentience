@@ -31,6 +31,42 @@ namespace Mechanoid_Sentience
         private static float suppressionApplied;
         private static bool wasDraftedForHandsCheck;
 
+        internal static void CheckSubcoreChassis(Func<string, Pawn> spawn)
+        {
+            Pawn lancer = spawn("Mech_Lancer");
+            ThingWithComps primary = lancer.equipment.Primary;
+            SubcoreRecords.Set(lancer, new InstalledSubcore { Tier = SubcoreTier.High });
+            Check(SentientMechConverter.TryConvert(lancer, showMessages: false)
+                && primary != null && lancer.equipment.Primary == primary, "Subcore Legacy keeps the Lancer's integrated primary");
+
+            var handheld = (ThingWithComps)ThingMaker.MakeThing(ThingDef.Named("Gun_Autopistol"));
+            var taggedCopy = (ThingWithComps)ThingMaker.MakeThing(primary.def);
+            Check(!SentientMechWeaponRules.MayEquip(lancer, handheld) && !SentientMechWeaponRules.MayEquip(lancer, taggedCopy),
+                "Subcore Legacy rejects handheld gear and a matching tagged weapon from outside generation");
+            lancer.equipment.AddEquipment(taggedCopy);
+            Check(lancer.equipment.Primary == primary && !lancer.equipment.Contains(taggedCopy),
+                "Subcore Legacy rejects tagged gear at the equipment tracker");
+            taggedCopy.Destroy();
+
+            var request = new PawnGenerationRequest(lancer.kindDef, Faction.OfPlayer, forceGenerateNewPawn: true);
+            Pawn generated = PawnGenerator.GeneratePawn(request);
+            Check(generated.equipment.Primary != null && SentientMechUtility.IsLockedWeapon(generated, generated.equipment.Primary),
+                "Subcore Legacy directly generates a Lancer with its integrated gun");
+            Find.WorldPawns.PassToWorld(generated, RimWorld.Planet.PawnDiscardDecideMode.Discard);
+
+            Pawn fabricor = spawn("Mech_Fabricor");
+            Pawn paramedic = spawn("Mech_Paramedic");
+            Check(SentientMechConverter.TryConvert(fabricor, showMessages: false)
+                && SentientMechConverter.TryConvert(paramedic, showMessages: false), "Subcore Legacy awakens naturally high-tier utility mechs");
+            Check(!fabricor.WorkTypeIsDisabled(WorkTypeDefOf.Crafting) && SentientMechWeaponRules.MayEquip(fabricor, handheld),
+                "Subcore Legacy gives the Fabricor crafting work and a handheld grip");
+            Check(!paramedic.WorkTypeIsDisabled(WorkTypeDefOf.Doctor)
+                && paramedic.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation)
+                && !SentientMechWeaponRules.MayEquip(paramedic, handheld),
+                "Subcore Legacy lets the Paramedic use medical tools and reserves its weapon mount for built-in gear");
+            handheld.Destroy();
+        }
+
         internal static void Run(Func<string, Pawn> spawn)
         {
             bool hands = ModsConfig.IsActive("Mlie.ShowMeYourHands");

@@ -78,11 +78,11 @@ namespace Mechanoid_Sentience
 
             applied = true;
             SoundDef sound = catalyst.TryGetComp<CompTargetEffect_MakeMechSentient>()?.Props.soundOnUsed;
+            catalyst.SplitOff(1).Destroy();
             if (sound != null && mech.Spawned && mech.Map == Find.CurrentMap)
             {
                 sound.PlayOneShot(SoundInfo.InMap(mech));
             }
-            catalyst.SplitOff(1).Destroy();
         }
     }
 }

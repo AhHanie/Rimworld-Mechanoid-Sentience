@@ -13,6 +13,24 @@ namespace Mechanoid_Sentience
             return pawn != null && IsWeaponlessRace(pawn.def);
         }
 
+        public static bool MayEquip(Pawn pawn, Thing weapon)
+        {
+            if (CannotEquipWeapons(pawn))
+            {
+                return false;
+            }
+            SubcoreChassisPolicy policy = SubcoreChassisPolicy.ActiveFor(pawn);
+            if (policy == null)
+            {
+                return true;
+            }
+            if (PawnWeaponGenerator_Subcore.IsGenerating(weapon) && SentientMechUtility.IsLockedWeapon(pawn, weapon))
+            {
+                return true;
+            }
+            return policy.AllowsHandheld && pawn.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation);
+        }
+
         public static bool IsWeaponlessRace(ThingDef sentientRace)
         {
             HashSet<ThingDef> set = weaponlessSentientRaces ?? Rebuild();
@@ -52,7 +70,8 @@ namespace Mechanoid_Sentience
 
         public static bool Disarm(Pawn pawn, bool allowDrop)
         {
-            if (!CannotEquipWeapons(pawn) || pawn.equipment == null)
+            bool blacklisted = CannotEquipWeapons(pawn);
+            if ((!blacklisted && SubcoreChassisPolicy.ActiveFor(pawn)?.AllowsHandheld != false) || pawn.equipment == null)
             {
                 return true;
             }
@@ -65,6 +84,10 @@ namespace Mechanoid_Sentience
             bool allMoved = true;
             foreach (ThingWithComps item in new List<ThingWithComps>(equipped))
             {
+                if (!blacklisted && SentientMechUtility.IsLockedWeapon(pawn, item))
+                {
+                    continue;
+                }
                 if (MoveOut(pawn, item, allowDrop))
                 {
                     Logger.Message(pawn.ToStringSafe() + " cannot hold weapons, " + item + " was taken off it.");

@@ -10,6 +10,25 @@ namespace Mechanoid_Sentience
 {
     internal static class WeaponlessAutoTest
     {
+        internal static void CheckSubcoreChassis(Func<string, Pawn> spawn)
+        {
+            Pawn scyther = spawn("Mech_Scyther");
+            SubcoreRecords.Set(scyther, new InstalledSubcore { Tier = SubcoreTier.High });
+            Check(SentientMechConverter.TryConvert(scyther, showMessages: false)
+                && scyther.equipment.Primary == null && scyther.meleeVerbs.TryGetMeleeVerb(null) != null,
+                "Subcore Legacy keeps the Scyther's race-tool attacks");
+            Check(scyther.GetDisabledWorkTypes(true).Contains(WorkTypeDefOf.Cleaning)
+                && scyther.GetDisabledWorkTypes().Contains(WorkTypeDefOf.Doctor)
+                && !scyther.WorkTypeIsDisabled(WorkTypeDefOf.Firefighter)
+                && scyther.GetReasonsForDisabledWorkType(WorkTypeDefOf.Cleaning).Contains("MS.Legacy.ChassisWork".Translate().ToString()),
+                "Subcore Legacy applies combat work restrictions and a reason");
+            Job clean = JobMaker.MakeJob(JobDefOf.Clean, scyther.Position);
+            Check(!scyther.jobs.TryTakeOrderedJob(clean), "Subcore Legacy refuses a forced cleaning order for a combat mech");
+            scyther.jobs.StartJob(JobMaker.MakeJob(JobDefOf.TendPatient, scyther.Map.mapPawns.FreeColonists.First()),
+                JobCondition.InterruptForced, fromQueue: true);
+            Check(scyther.CurJob?.def != JobDefOf.TendPatient, "Subcore Legacy refuses a queued tend job for a combat mech");
+        }
+
         private static int armedScytherId;
         private static int armedWeaponId;
         private static int inventoryScytherId;

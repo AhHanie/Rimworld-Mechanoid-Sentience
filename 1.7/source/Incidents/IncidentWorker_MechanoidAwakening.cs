@@ -35,7 +35,7 @@ namespace Mechanoid_Sentience
             }
 
             string originalLabel = pawn.LabelShort;
-            if (!SentientMechConverter.TryConvert(pawn, showMessages: false))
+            if (!SentientMechConverter.TryAwakenFromIncident(pawn))
             {
                 return false;
             }
@@ -87,7 +87,8 @@ namespace Mechanoid_Sentience
                 && pawn.Faction == Faction.OfPlayer
                 && pawn.RaceProps.IsMechanoid
                 && !SentientMechRegistry.IsSentient(pawn)
-                && SentientMechConverter.CanConvert(pawn).Accepted;
+                && SentientMechConverter.CanConvert(pawn).Accepted
+                && map.GetComponent<SubcoreEncounters>()?.HasPriority(pawn) != true;
         }
     }
 }

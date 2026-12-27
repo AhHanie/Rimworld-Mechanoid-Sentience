@@ -6,6 +6,7 @@ using HarmonyLib;
 using RimWorld;
 using Verse;
 using Verse.AI;
+using Verse.AI.Group;
 
 namespace Mechanoid_Sentience
 {
@@ -25,10 +26,13 @@ namespace Mechanoid_Sentience
 
         public static AcceptanceReport CanConvert(Pawn pawn)
         {
-            return CanConvert(pawn, out _, out _);
+            return CanConvert(pawn, Faction.OfPlayer, out _, out _);
         }
 
-        private static AcceptanceReport CanConvert(Pawn pawn, out ThingDef sentientRace, out PawnKindDef sentientKind)
+        internal static bool CanDefect(Pawn pawn, Faction destination) =>
+            CanConvert(pawn, destination, out _, out _).Accepted;
+
+        private static AcceptanceReport CanConvert(Pawn pawn, Faction destination, out ThingDef sentientRace, out PawnKindDef sentientKind)
         {
             sentientRace = null;
             sentientKind = null;
@@ -76,7 +80,11 @@ namespace Mechanoid_Sentience
             {
                 return "MechanoidSentience.Reject.DmsLeaving".Translate(pawn.LabelShort);
             }
-            if (ModsConfig.IdeologyActive && Faction.OfPlayer.ideos?.PrimaryIdeo == null)
+            if (LegacyGame.Active && SubcoreRecords.InstalledTier(pawn) != SubcoreTier.High)
+            {
+                return "MS.Legacy.RequiresHigh".Translate();
+            }
+            if (ModsConfig.IdeologyActive && destination == Faction.OfPlayer && destination?.ideos?.PrimaryIdeo == null)
             {
                 return "MechanoidSentience.Reject.NoIdeo".Translate();
             }
@@ -88,9 +96,18 @@ namespace Mechanoid_Sentience
             return TryConvert(pawn, showMessages: true);
         }
 
-        public static bool TryConvert(Pawn pawn, bool showMessages)
+        public static bool TryConvert(Pawn pawn, bool showMessages) =>
+            TryConvert(pawn, ConversionCause.CatalystOrManual, Faction.OfPlayer, showMessages);
+
+        internal static bool TryAwakenFromIncident(Pawn pawn) =>
+            TryConvert(pawn, ConversionCause.Incident, Faction.OfPlayer, showMessages: false);
+
+        internal static bool TryDefect(Pawn pawn, Faction destination) =>
+            TryConvert(pawn, ConversionCause.Defection, destination, showMessages: false);
+
+        private static bool TryConvert(Pawn pawn, ConversionCause cause, Faction destination, bool showMessages)
         {
-            AcceptanceReport report = CanConvert(pawn, out ThingDef sentientRace, out PawnKindDef sentientKind);
+            AcceptanceReport report = CanConvert(pawn, destination, out ThingDef sentientRace, out PawnKindDef sentientKind);
             if (!report.Accepted)
             {
                 if (showMessages)
@@ -100,10 +117,17 @@ namespace Mechanoid_Sentience
                 return false;
             }
 
+            InstalledSubcore core = SubcoreRecords.Get(pawn);
+            ResolvedDonor donor = LegacyGame.Active ? core?.Identity?.Project(LegacyGame.Decay) : null;
+            if (cause == ConversionCause.Defection && (donor == null || core.Identity.Faction != destination))
+            {
+                return false;
+            }
+            SubcoreTier tier = SubcoreRecords.InstalledTier(pawn);
             var state = new ConversionState(pawn);
             try
             {
-                Convert(pawn, sentientRace, sentientKind, state);
+                Convert(pawn, sentientRace, sentientKind, state, destination, donor);
             }
             catch (Exception ex)
             {
@@ -119,14 +143,32 @@ namespace Mechanoid_Sentience
                     return false;
                 }
             }
+            SubcoreRecords.Set(pawn, new InstalledSubcore
+            {
+                Tier = tier,
+                Origin = state.IdentityOrigin,
+                Defected = cause == ConversionCause.Defection
+            });
+            RunAfterCommit(pawn, () => donor?.ApplyOpinions(pawn));
+            RunAfterCommit(pawn, () => SentientMechWeaponRules.Disarm(pawn, allowDrop: true));
+            RunAfterCommit(pawn, () => SentientMetalhorror.RemoveMetalhorrorImplants(pawn));
+            RunAfterCommit(pawn, () => HackingExpansionCompat.RemoveDisabledHediff(pawn));
+            RunAfterCommit(pawn, () => pawn.GetLord()?.Notify_PawnLost(pawn, PawnLostCondition.ForcedToJoinOtherLord));
+            if (!DeadMansSwitchCompat.CanWearApparel(pawn))
+            {
+                RunAfterCommit(pawn, () => pawn.apparel?.DropAll(pawn.Position, forbid: false));
+            }
+            RunAfterCommit(pawn, () => RefreshGraphics(pawn, state));
             if (showMessages)
             {
-                Messages.Message("MechanoidSentience.ConversionSucceeded".Translate(pawn.LabelShort, pawn.kindDef.LabelCap), pawn, MessageTypeDefOf.PositiveEvent, historical: false);
+                RunAfterCommit(pawn, () => Messages.Message("MechanoidSentience.ConversionSucceeded".Translate(pawn.LabelShort,
+                    pawn.kindDef.LabelCap), pawn, MessageTypeDefOf.PositiveEvent, historical: false));
             }
             return true;
         }
 
-        private static void Convert(Pawn pawn, ThingDef sentientRace, PawnKindDef sentientKind, ConversionState state)
+        private static void Convert(Pawn pawn, ThingDef sentientRace, PawnKindDef sentientKind, ConversionState state,
+            Faction destination, ResolvedDonor donor)
         {
             Map map = pawn.Map;
             DmsRaceKind dmsKind = DeadMansSwitchCompat.KindOfOriginal(pawn.def);
@@ -139,15 +181,6 @@ namespace Mechanoid_Sentience
             DisconnectFromOverseer(pawn);
             pawn.jobs?.StopAll();
 
-            if (pawn.Faction != Faction.OfPlayer)
-            {
-                pawn.SetFaction(Faction.OfPlayer);
-            }
-
-            if (!DeadMansSwitchCompat.CanWearApparel(pawn))
-            {
-                pawn.apparel?.DropAll(pawn.Position, forbid: false);
-            }
             RemoveOverseerComp(pawn, map);
 
             state.Stage = ConversionStage.Despawned;
@@ -162,7 +195,11 @@ namespace Mechanoid_Sentience
                 throw new InvalidOperationException("Forced failure after despawn and comp reconciliation (SentientMechConverter.ForceFailureForTesting).");
             }
 
-            BuildSentientIdentity(pawn);
+            state.IdentityOrigin = BuildSentientIdentity(pawn, donor);
+            if (pawn.Faction != destination)
+            {
+                pawn.SetFaction(destination);
+            }
 
             IsekaiLevelingCompat.ApplyProgression(pawn, progression);
             AfterProgressionForTesting?.Invoke(pawn);
@@ -172,15 +209,29 @@ namespace Mechanoid_Sentience
                 throw new InvalidOperationException("Forced failure after carrying over Isekai Leveling progression (SentientMechConverter.ForceFailureAfterProgressionForTesting).");
             }
 
+            InitializeForFaction(pawn);
             GenSpawn.Spawn(pawn, state.Cell, map, state.Rotation, WipeMode.Vanish, respawningAfterLoad: false);
+            if (!pawn.Spawned || pawn.Map != map || pawn.Faction != destination)
+            {
+                throw new InvalidOperationException("Converted mech did not respawn with its intended faction.");
+            }
             state.Stage = ConversionStage.Respawned;
+        }
 
-            SentientMechWeaponRules.Disarm(pawn, allowDrop: true);
+        private static void RunAfterCommit(Pawn pawn, Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Mechanoid Sentience] A step after awakening " + pawn + " failed: " + ex);
+            }
+        }
 
-            SentientMetalhorror.RemoveMetalhorrorImplants(pawn);
-
-            HackingExpansionCompat.RemoveDisabledHediff(pawn);
-
+        private static void RefreshGraphics(Pawn pawn, ConversionState state)
+        {
             pawn.Drawer.renderer.SetAllGraphicsDirty();
             PortraitsCache.SetDirty(pawn);
             GlobalTextureAtlasManager.TryMarkPawnFrameSetDirty(pawn);
@@ -196,7 +247,13 @@ namespace Mechanoid_Sentience
             DmsRaceKind dmsKind = DeadMansSwitchCompat.KindOfOriginal(pawn.def);
             RemoveOverseerComp(pawn, null);
             IsekaiLevelingCompat.Progression progression = SwapToSentientDefs(pawn, sentientRace, sentientKind, dmsKind);
-            BuildSentientIdentity(pawn);
+            SentientIdentityOrigin origin = BuildSentientIdentity(pawn, null);
+            InitializeForFaction(pawn);
+            SubcoreRecords.Set(pawn, new InstalledSubcore
+            {
+                Tier = LegacyGame.Active ? SubcoreTier.High : SubcoreTier.Unknown,
+                Origin = origin
+            });
             IsekaiLevelingCompat.ApplyProgression(pawn, progression);
             if (!SentientMechWeaponRules.Disarm(pawn, allowDrop: false))
             {
@@ -231,27 +288,38 @@ namespace Mechanoid_Sentience
             }
         }
 
-        private static void BuildSentientIdentity(Pawn pawn)
+        private static SentientIdentityOrigin BuildSentientIdentity(Pawn pawn, ResolvedDonor donor)
         {
             pawn.verbTracker = new VerbTracker(pawn);
             pawn.meleeVerbs = new Pawn_MeleeVerbs(pawn);
+            pawn.skills = new Pawn_SkillTracker(pawn);
+            pawn.story = new Pawn_StoryTracker(pawn);
+            pawn.workSettings = new Pawn_WorkSettings(pawn);
             PawnComponentsUtility.CreateInitialComponents(pawn);
+            return SentientMechGenerator.Generate(pawn, LegacyGame.Active, donor);
+        }
 
-            SentientMechGenerator.Generate(pawn);
-
+        private static void InitializeForFaction(Pawn pawn)
+        {
             if (ModsConfig.IdeologyActive)
             {
-                pawn.ideo.SetIdeo(Faction.OfPlayer.ideos.PrimaryIdeo);
+                pawn.ideo.SetIdeo(pawn.Faction?.ideos?.PrimaryIdeo);
             }
             pawn.needs.AddOrRemoveNeedsAsAppropriate();
-            VerifyNeeds(pawn);
+            if (pawn.Faction == Faction.OfPlayer)
+            {
+                VerifyNeeds(pawn);
+            }
 
             pawn.Notify_DisabledWorkTypesChanged();
-            pawn.workSettings.EnableAndInitialize();
-            ClearSleepSchedule(pawn);
-            if (pawn.playerSettings != null)
+            if (pawn.Faction == Faction.OfPlayer)
             {
-                pawn.playerSettings.hostilityResponse = HostilityResponseMode.Attack;
+                pawn.workSettings.EnableAndInitialize();
+                ClearSleepSchedule(pawn);
+                if (pawn.playerSettings != null)
+                {
+                    pawn.playerSettings.hostilityResponse = HostilityResponseMode.Attack;
+                }
             }
             pawn.health.capacities.Notify_CapacityLevelsDirty();
             pawn.health.hediffSet.DirtyCache();
@@ -438,6 +506,14 @@ namespace Mechanoid_Sentience
                 }
                 if (state.Stage == ConversionStage.Despawned)
                 {
+                    if (pawn.Spawned)
+                    {
+                        pawn.DeSpawn();
+                    }
+                    if (state.Faction != pawn.Faction)
+                    {
+                        pawn.SetFaction(state.Faction);
+                    }
                     state.Restore(pawn);
                     WorkModesCompat.NotifyCompsRemoved();
                     if (!pawn.Spawned)
@@ -453,6 +529,7 @@ namespace Mechanoid_Sentience
                 {
                     pawn.SetFaction(state.Faction);
                 }
+                state.RestoreControl(pawn);
                 if (pawn.Spawned)
                 {
                     pawn.Drawer.renderer.SetAllGraphicsDirty();
@@ -468,6 +545,13 @@ namespace Mechanoid_Sentience
             }
         }
 
+        private enum ConversionCause
+        {
+            CatalystOrManual,
+            Incident,
+            Defection
+        }
+
         private enum ConversionStage
         {
             Preflight,
@@ -478,6 +562,26 @@ namespace Mechanoid_Sentience
         private sealed class ConversionState
         {
             public ConversionStage Stage;
+            public SentientIdentityOrigin IdentityOrigin;
+            private readonly InstalledSubcore originalCore;
+            private readonly Lord lord;
+            private readonly Pawn overseer;
+            private readonly MechanitorControlGroup controlGroup;
+            private readonly Pawn_DraftController drafter;
+            private readonly Pawn_PlayerSettings playerSettings;
+            private readonly Pawn_OutfitTracker outfits;
+            private readonly Pawn_DrugPolicyTracker drugs;
+            private readonly Pawn_FoodRestrictionTracker foodRestriction;
+            private readonly Pawn_InventoryStockTracker inventoryStock;
+            private readonly Pawn_MechanitorTracker mechanitor;
+            private readonly Pawn_ReadingTracker reading;
+            private readonly Pawn_LearningTracker learning;
+            private readonly Pawn_ConnectionsTracker connections;
+            private readonly Pawn_InfectionVectorTracker infectionVectors;
+            private readonly Pawn_TraderTracker trader;
+            private readonly Pawn_DuplicateTracker duplicate;
+            private readonly Pawn_AbilityTracker abilities;
+            private readonly bool drafted;
             public readonly Map Map;
             public readonly IntVec3 Cell;
             public readonly Rot4 Rotation;
@@ -513,6 +617,25 @@ namespace Mechanoid_Sentience
                 Rotation = pawn.Rotation;
                 WasSelected = Find.Selector.IsSelected(pawn);
                 Faction = pawn.Faction;
+                originalCore = SubcoreRecords.Get(pawn);
+                lord = pawn.GetLord();
+                overseer = pawn.GetOverseer();
+                controlGroup = overseer?.mechanitor?.GetControlGroup(pawn);
+                drafted = pawn.Drafted;
+                drafter = pawn.drafter;
+                playerSettings = pawn.playerSettings;
+                outfits = pawn.outfits;
+                drugs = pawn.drugs;
+                foodRestriction = pawn.foodRestriction;
+                inventoryStock = pawn.inventoryStock;
+                mechanitor = pawn.mechanitor;
+                reading = pawn.reading;
+                learning = pawn.learning;
+                connections = pawn.connections;
+                infectionVectors = pawn.infectionVectors;
+                trader = pawn.trader;
+                duplicate = pawn.duplicate;
+                abilities = pawn.abilities;
                 def = pawn.def;
                 kind = pawn.kindDef;
                 name = pawn.Name;
@@ -542,8 +665,41 @@ namespace Mechanoid_Sentience
                 OverseerSubjectField.SetValue(pawn, null);
             }
 
+            public void RestoreControl(Pawn pawn)
+            {
+                SubcoreRecords.Set(pawn, originalCore);
+                if (overseer != null && pawn.GetOverseer() != overseer)
+                {
+                    overseer.relations.AddDirectRelation(PawnRelationDefOf.Overseer, pawn);
+                    controlGroup?.Assign(pawn);
+                    overseer.mechanitor?.Notify_BandwidthChanged();
+                }
+                if (pawn.Spawned && lord != null && pawn.GetLord() == null && Map.lordManager.lords.Contains(lord) && lord.CanAddPawn(pawn))
+                {
+                    lord.AddPawn(pawn);
+                }
+                if (drafted && pawn.drafter != null)
+                {
+                    pawn.drafter.Drafted = true;
+                }
+            }
+
             public void Restore(Pawn pawn)
             {
+                pawn.drafter = drafter;
+                pawn.playerSettings = playerSettings;
+                pawn.outfits = outfits;
+                pawn.drugs = drugs;
+                pawn.foodRestriction = foodRestriction;
+                pawn.inventoryStock = inventoryStock;
+                pawn.mechanitor = mechanitor;
+                pawn.reading = reading;
+                pawn.learning = learning;
+                pawn.connections = connections;
+                pawn.infectionVectors = infectionVectors;
+                pawn.trader = trader;
+                pawn.duplicate = duplicate;
+                pawn.abilities = abilities;
                 pawn.def = def;
                 pawn.kindDef = kind;
                 RestoreComps(pawn);

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <Operation Class="PatchOperationAddModExtension">
+    <xpath>/Defs/ThingDef[defName="Mech_Militor" or defName="Mech_Scyther" or defName="Mech_Lancer" or defName="Mech_Pikeman" or defName="Mech_Tesseron" or defName="Mech_Legionary" or defName="Mech_Scorcher" or defName="Mech_Termite" or defName="Mech_WarUrchin" or defName="Mech_CentipedeBlaster" or defName="Mech_CentipedeGunner" or defName="Mech_CentipedeBurner" or defName="Mech_Centurion" or defName="Mech_Warqueen" or defName="Mech_Diabolus"]</xpath>
+    <value>
+      <li Class="Mechanoid_Sentience.SubcoreChassisExtension">
+        <role>Combat</role>
+      </li>
+    </value>
+  </Operation>
+  <Operation Class="PatchOperationConditional">
+    <xpath>/Defs/ThingDef[defName="SubcoreHigh"]</xpath>
+    <match Class="PatchOperationSequence">
+      <operations>
+        <li Class="PatchOperationAddModExtension">
+          <xpath>/Defs/ThingDef[defName="Mech_Lifter" or defName="Mech_Constructoid" or defName="Mech_Agrihand" or defName="Mech_Cleansweeper" or defName="Mech_Tunneler"]</xpath>
+          <value>
+            <li Class="Mechanoid_Sentience.SubcoreChassisExtension">
+              <role>Utility</role>
+            </li>
+          </value>
+        </li>
+        <li Class="PatchOperationAddModExtension">
+          <xpath>/Defs/ThingDef[defName="Mech_Fabricor"]</xpath>
+          <value>
+            <li Class="Mechanoid_Sentience.SubcoreChassisExtension">
+              <role>Utility</role>
+              <weapons>Handheld</weapons>
+            </li>
+          </value>
+        </li>
+        <li Class="PatchOperationAddModExtension">
+          <xpath>/Defs/ThingDef[defName="Mech_Paramedic"]</xpath>
+          <value>
+            <li Class="Mechanoid_Sentience.SubcoreChassisExtension">
+              <role>Utility</role>
+              <weapons>IntegratedOnly</weapons>
+            </li>
+          </value>
+        </li>
+      </operations>
+    </match>
+  </Operation>
+  <Operation Class="PatchOperationConditional">
+    <xpath>/Defs/ThingDef[defName="SubcoreHigh"]</xpath>
+    <match Class="PatchOperationAddModExtension">
+      <xpath>/Defs/ThingDef[defName="Mech_Apocriton"]</xpath>
+      <value>
+        <li Class="Mechanoid_Sentience.SubcoreChassisExtension">
+          <role>Combat</role>
+          <naturalTier>High</naturalTier>
+        </li>
+      </value>
+    </match>
+  </Operation>
+  <Operation Class="PatchOperationConditional">
+    <xpath>/Defs/ThingDef[defName="SubcoreHigh"]</xpath>
+    <match Class="PatchOperationConditional">
+      <xpath>/Defs/ThingDef[defName="SubcoreHigh"]/comps</xpath>
+      <match Class="PatchOperationAdd">
+        <xpath>/Defs/ThingDef[defName="SubcoreHigh"]/comps</xpath>
+        <value>
+          <li>
+            <compClass>Mechanoid_Sentience.CompSubcoreIdentity</compClass>
+          </li>
+        </value>
+      </match>
+      <nomatch Class="PatchOperationAdd">
+        <xpath>/Defs/ThingDef[defName="SubcoreHigh"]</xpath>
+        <value>
+          <comps>
+            <li>
+              <compClass>Mechanoid_Sentience.CompSubcoreIdentity</compClass>
+            </li>
+          </comps>
+        </value>
+      </nomatch>
+    </match>
+  </Operation>
+</Patch>

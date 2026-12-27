@@ -47,8 +47,21 @@ namespace Mechanoid_Sentience
 
         public static void Generate(Pawn pawn)
         {
-            SentientIdentityProfileExtension profile = ActiveProfile(pawn);
+            bool legacy = LegacyGame.Active;
+            var origin = Generate(pawn, legacy);
+            SubcoreRecords.Set(pawn, new InstalledSubcore { Tier = legacy ? SubcoreTier.High : SubcoreTier.Unknown, Origin = origin });
+        }
+
+        internal static SentientIdentityOrigin Generate(Pawn pawn, bool useChassisProfile, ResolvedDonor donor = null)
+        {
             ApplyAppearanceDefaults(pawn);
+            if (donor != null)
+            {
+                ApplyDonor(pawn, donor);
+                GiveName(pawn);
+                return SentientIdentityOrigin.Donor;
+            }
+            SentientIdentityProfileExtension profile = useChassisProfile ? SentientIdentityProfiles.Resolve(pawn.def) : null;
             if (profile == null) GiveBackstories(pawn);
             else
             {
@@ -60,17 +73,55 @@ namespace Mechanoid_Sentience
             GiveTraits(pawn, specialty, profile);
             GiveSkillsAndPassions(pawn, specialty);
             if (profile != null) ApplyProfile(pawn, profile);
+            return profile == null ? SentientIdentityOrigin.Generic : SentientIdentityOrigin.Chassis;
         }
 
-        public static void RegenerateSkills(Pawn pawn)
+        public static void RegenerateSkills(Pawn pawn) => TryRegenerateSkills(pawn);
+
+        internal static bool TryRegenerateSkills(Pawn pawn)
         {
-            SentientIdentityProfileExtension profile = ActiveProfile(pawn);
+            SentientIdentityOrigin origin = SubcoreRecords.Get(pawn)?.Origin ?? SentientIdentityOrigin.Unknown;
+            if (origin == SentientIdentityOrigin.Donor)
+            {
+                return false;
+            }
+            SentientIdentityProfileExtension profile = origin == SentientIdentityOrigin.Chassis ? SentientIdentityProfiles.Resolve(pawn.def) : null;
             GiveSkillsAndPassions(pawn, profile == null ? SentientMechSpecialty.Resolve(pawn) : new List<SpecialtySkill>());
             if (profile != null) ApplyProfile(pawn, profile);
+            return true;
         }
 
-        private static SentientIdentityProfileExtension ActiveProfile(Pawn pawn) =>
-            ModSettings.UseIdentityProfiles ? SentientIdentityProfiles.Resolve(pawn.def) : null;
+        internal static bool IsDonorTraitAllowed(TraitDef def, int degree)
+        {
+            return def?.degreeDatas.Any(data => data.degree == degree) == true
+                && IsTraitAllowed(new Trait(def, degree), null, null);
+        }
+
+        private static void ApplyDonor(Pawn pawn, ResolvedDonor donor)
+        {
+            pawn.story.Childhood = donor.Childhood ?? PickBackstory(BackstorySlot.Childhood);
+            pawn.story.Adulthood = donor.Adulthood ?? PickBackstory(BackstorySlot.Adulthood);
+            TraitSet traits = pawn.story.traits;
+            foreach (Trait trait in traits.allTraits.ToList())
+            {
+                traits.RemoveTrait(trait);
+            }
+            foreach (InheritedTrait trait in donor.Traits)
+            {
+                if (!traits.allTraits.Any(existing => existing.def == trait.Def || existing.def.ConflictsWith(trait.Def)))
+                {
+                    traits.GainTrait(new Trait(trait.Def, trait.Degree));
+                }
+            }
+            foreach (SkillRecord record in pawn.skills.skills)
+            {
+                InheritedSkill inherited = donor.Skills.Find(skill => skill.Def == record.def);
+                record.Level = inherited?.Level ?? 0;
+                record.passion = inherited?.Passion ?? Passion.None;
+                record.xpSinceLastLevel = 0f;
+                record.xpSinceMidnight = 0f;
+            }
+        }
 
         private static void ApplyProfile(Pawn pawn, SentientIdentityProfileExtension profile)
         {
@@ -237,12 +288,9 @@ namespace Mechanoid_Sentience
             {
                 return false;
             }
-            foreach (SpecialtySkill skill in specialty)
+            if (specialty?.Any(skill => trait.def.ConflictsWithPassion(skill.Skill)) == true)
             {
-                if (trait.def.ConflictsWithPassion(skill.Skill))
-                {
-                    return false;
-                }
+                return false;
             }
             if (profile != null && profile.preferredSkills.Any(s => s.maxPassion > 0 && trait.def.ConflictsWithPassion(s.skill)))
                 return false;

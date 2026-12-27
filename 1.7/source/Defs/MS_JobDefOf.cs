@@ -7,6 +7,7 @@ namespace Mechanoid_Sentience
     public static class MS_JobDefOf
     {
         public static JobDef MS_ApplyMechSentienceCatalyst;
+        public static JobDef MS_InstallHighSubcore;
 
         static MS_JobDefOf()
         {

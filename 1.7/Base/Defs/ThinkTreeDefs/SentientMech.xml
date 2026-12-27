@@ -75,6 +75,14 @@
           </subNodes>
         </li>
 
+        <li Class="Mechanoid_Sentience.ThinkNode_ConditionalSubcoreDefector">
+          <subNodes>
+            <li Class="ThinkNode_Subtree">
+              <treeDef>LordDuty</treeDef>
+            </li>
+          </subNodes>
+        </li>
+
         <li Class="ThinkNode_JoinVoluntarilyJoinableLord">
           <dutyHook>HighPriority</dutyHook>
           <subNodes>
