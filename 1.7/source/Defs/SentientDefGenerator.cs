@@ -179,6 +179,8 @@ namespace Mechanoid_Sentience
             clone.generated = true;
             clone.race = sentientRace;
 
+            clone.appearsRandomlyInCombatGroups = false;
+
             if (!clone.initialResistanceRange.HasValue)
             {
                 clone.initialResistanceRange = new FloatRange(13f, 21f);
