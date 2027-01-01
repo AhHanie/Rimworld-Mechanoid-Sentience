@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <MS_SentientResurrectionForming>Reviving {0}</MS_SentientResurrectionForming>
+  <MS_SentientResurrectionAwaitingRelease>{0} is revived and waiting for release.</MS_SentientResurrectionAwaitingRelease>
+  <MS_SentientResurrectionComplete>{0} has been revived.</MS_SentientResurrectionComplete>
+  <MS_SentientResurrectionFailed>The gestator could not complete sentient mechanoid resurrection.</MS_SentientResurrectionFailed>
+</LanguageData>

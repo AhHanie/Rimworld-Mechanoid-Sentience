@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <RecipeDef Name="MS_BaseSentientMechResurrection" ParentName="BaseMechanoidRecipe" Abstract="True">
+    <description>Revive a deceased sentient mechanoid from your colony. The revived mechanoid keeps its identity and works independently.</description>
+    <jobString>Reviving a sentient mechanoid.</jobString>
+    <mechResurrection>true</mechResurrection>
+    <displayPriority>501</displayPriority>
+    <fixedIngredientFilter>
+      <specialFiltersToAllow>
+        <li>AllowCorpsesColonist</li>
+        <li MayRequire="Ludeon.RimWorld.Ideology">AllowCorpsesSlave</li>
+      </specialFiltersToAllow>
+    </fixedIngredientFilter>
+    <forceHiddenSpecialFilters>
+      <li>AllowCorpsesColonist</li>
+      <li MayRequire="Ludeon.RimWorld.Ideology">AllowCorpsesSlave</li>
+    </forceHiddenSpecialFilters>
+    <ingredients>
+      <li>
+        <filter>
+          <categories>
+            <li>Corpses</li>
+          </categories>
+          <specialFiltersToAllow>
+            <li>AllowCorpsesColonist</li>
+            <li MayRequire="Ludeon.RimWorld.Ideology">AllowCorpsesSlave</li>
+          </specialFiltersToAllow>
+        </filter>
+        <count>1</count>
+      </li>
+    </ingredients>
+  </RecipeDef>
+
+  <RecipeDef ParentName="MS_BaseSentientMechResurrection">
+    <defName>MS_ResurrectLightSentientMech</defName>
+    <label>resurrect light sentient mechanoid</label>
+    <recipeUsers>
+      <li>MechGestator</li>
+    </recipeUsers>
+    <ingredients>
+      <li>
+        <filter>
+          <thingDefs>
+            <li>Steel</li>
+          </thingDefs>
+        </filter>
+        <count>25</count>
+      </li>
+    </ingredients>
+    <modExtensions>
+      <li Class="Mechanoid_Sentience.SentientMechResurrectionExtension">
+        <weightClass>Light</weightClass>
+      </li>
+    </modExtensions>
+  </RecipeDef>
+
+  <RecipeDef ParentName="MS_BaseSentientMechResurrection">
+    <defName>MS_ResurrectMediumSentientMech</defName>
+    <label>resurrect medium sentient mechanoid</label>
+    <recipeUsers>
+      <li>LargeMechGestator</li>
+    </recipeUsers>
+    <ingredients>
+      <li>
+        <filter>
+          <thingDefs>
+            <li>Steel</li>
+          </thingDefs>
+        </filter>
+        <count>50</count>
+      </li>
+    </ingredients>
+    <modExtensions>
+      <li Class="Mechanoid_Sentience.SentientMechResurrectionExtension">
+        <weightClass>Medium</weightClass>
+      </li>
+    </modExtensions>
+  </RecipeDef>
+
+  <RecipeDef ParentName="MS_BaseSentientMechResurrection">
+    <defName>MS_ResurrectHeavySentientMech</defName>
+    <label>resurrect heavy sentient mechanoid</label>
+    <recipeUsers>
+      <li>LargeMechGestator</li>
+    </recipeUsers>
+    <ingredients>
+      <li>
+        <filter>
+          <thingDefs>
+            <li>Steel</li>
+          </thingDefs>
+        </filter>
+        <count>100</count>
+      </li>
+    </ingredients>
+    <modExtensions>
+      <li Class="Mechanoid_Sentience.SentientMechResurrectionExtension">
+        <weightClass>Heavy</weightClass>
+      </li>
+    </modExtensions>
+  </RecipeDef>
+
+  <RecipeDef ParentName="MS_BaseSentientMechResurrection">
+    <defName>MS_ResurrectUltraHeavySentientMech</defName>
+    <label>resurrect ultraheavy sentient mechanoid</label>
+    <recipeUsers>
+      <li>LargeMechGestator</li>
+    </recipeUsers>
+    <ingredients>
+      <li>
+        <filter>
+          <thingDefs>
+            <li>Steel</li>
+          </thingDefs>
+        </filter>
+        <count>150</count>
+      </li>
+    </ingredients>
+    <modExtensions>
+      <li Class="Mechanoid_Sentience.SentientMechResurrectionExtension">
+        <weightClass>UltraHeavy</weightClass>
+      </li>
+    </modExtensions>
+  </RecipeDef>
+
+</Defs>

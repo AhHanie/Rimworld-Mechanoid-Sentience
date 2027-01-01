@@ -11,7 +11,7 @@ namespace Mechanoid_Sentience
 {
     public class MechSentienceAutoTest : GameComponent
     {
-        private enum Step { WaitForGame, ConvertAndRollback, Run, MechanoidUpgrades, GestatableApocriton, ResurrectEnemyMechanoids, Maidnoid, Senesha, Rimpsyche, Screenshot, Save, WaitForLoad, VerifyAfterLoad, VerifyRockySecondLoad, Done }
+        private enum Step { WaitForGame, ConvertAndRollback, Run, MechanoidUpgrades, GestatableApocriton, ResurrectEnemyMechanoids, Maidnoid, Senesha, Rimpsyche, SentientResurrection, Screenshot, Save, WaitForLoad, VerifyAfterLoad, VerifyRockySecondLoad, Done }
 
         private const string SaveName = "mechsentienceautotest";
         private const int MaxFramesPerStep = 4000;
@@ -173,8 +173,23 @@ namespace Mechanoid_Sentience
                     {
                         Find.Selector.ClearSelection();
                         Find.Selector.Select(FindSentient(), playSound: false, forceDesignatorDeselect: false);
-                        Next(Step.Screenshot);
+                        Next(Step.SentientResurrection);
                     }
+                    break;
+                case Step.SentientResurrection:
+                    try
+                    {
+                        if (!SentientResurrectionAutoTest.TickBeforeSave(Find.CurrentMap, stepFrames == 1))
+                        {
+                            break;
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        Fail("sentient gestator test threw " + e);
+                    }
+                    Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
+                    Next(Step.Screenshot);
                     break;
                 case Step.Screenshot:
                     if (stepFrames == 1 && !Headless)
@@ -238,6 +253,14 @@ namespace Mechanoid_Sentience
                     if (stepFrames == 30)
                     {
                         RockyAutoTest.VerifyAfterLoad(Find.CurrentMap, firstLoad: true);
+                        try
+                        {
+                            SentientResurrectionAutoTest.AfterLoad(Find.CurrentMap);
+                        }
+                        catch (Exception e)
+                        {
+                            Fail("sentient gestator reload test threw " + e);
+                        }
                         Pawn pawn = FindSentient();
                         Check(pawn != null && pawn.thingIDNumber == sentientThingId, "same pawn (ThingID " + sentientThingId + ") after reload");
                         WeaponlessAutoTest.VerifyAfterLoad(Find.CurrentMap);
@@ -297,8 +320,9 @@ namespace Mechanoid_Sentience
                     {
                         Find.TickManager.CurTimeSpeed = TimeSpeed.Ultrafast;
                     }
-                    if (stepFrames > 400)
+                    if (stepFrames > 400 && SentientResurrectionAutoTest.ReleaseSettled)
                     {
+                        SentientResurrectionAutoTest.CheckRelease(Find.CurrentMap);
                         Check(FindSentient() != null && !FindSentient().Dead, "sentient pawn alive after reload and more ticks");
                         if (ModsConfig.OdysseyActive && ModsConfig.IsActive("fxz.glitterworlddestroyer.mk5"))
                         {
@@ -356,7 +380,7 @@ namespace Mechanoid_Sentience
 
         private static Step NextAfterSenesha()
         {
-            return RimpsycheAutoTest.IsActive ? Step.Rimpsyche : Step.Screenshot;
+            return RimpsycheAutoTest.IsActive ? Step.Rimpsyche : Step.SentientResurrection;
         }
 
         private static void ConvertAndRollback()
