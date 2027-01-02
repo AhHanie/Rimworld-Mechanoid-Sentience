@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ThoughtDef>
+    <defName>MS_ImAMechanoid</defName>
+    <workerClass>Mechanoid_Sentience.ThoughtWorker_TranshumanistMechanoid</workerClass>
+    <validWhileDespawned>true</validWhileDespawned>
+    <stages>
+      <li>
+        <label>I'm a mechanoid</label>
+        <description>I woke in a body of steel, and the future my faith promised opened its eyes.</description>
+        <baseMoodEffect>3</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+</Defs>

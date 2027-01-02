@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ThoughtDef>
+    <defName>MS_AwakenedMechanoidAppreciation</defName>
+    <thoughtClass>Thought_SituationalSocial</thoughtClass>
+    <workerClass>Mechanoid_Sentience.ThoughtWorker_AwakenedMechanoidAppreciation</workerClass>
+    <validWhileDespawned>true</validWhileDespawned>
+    <stages>
+      <li>
+        <label>awakened mechanoid</label>
+        <baseOpinionOffset>10</baseOpinionOffset>
+      </li>
+    </stages>
+  </ThoughtDef>
+</Defs>

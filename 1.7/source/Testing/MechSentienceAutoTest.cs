@@ -229,6 +229,15 @@ namespace Mechanoid_Sentience
                     }
                     break;
                 case Step.Save:
+                    try
+                    {
+                        TranshumanistAutoTest.Run(Find.CurrentMap);
+                    }
+                    catch (Exception e)
+                    {
+                        Fail("Transhumanist test threw " + e);
+                    }
+
                     RockyAutoTest.MarkLegacyAppearance(Find.CurrentMap);
                     SubcoreLegacyAutoTest.BeforeSave(Find.CurrentMap);
                     if (GestatableApocritonCompat.IsAvailable)
@@ -265,6 +274,7 @@ namespace Mechanoid_Sentience
                         Check(pawn != null && pawn.thingIDNumber == sentientThingId, "same pawn (ThingID " + sentientThingId + ") after reload");
                         WeaponlessAutoTest.VerifyAfterLoad(Find.CurrentMap);
                         CombatCompatibilityAutoTest.CheckAfterLoad(Find.CurrentMap);
+                        TranshumanistAutoTest.AfterReload(Find.CurrentMap);
                         if (TameableEntitiesAutoTest.IsActive)
                         {
                             TameableEntitiesAutoTest.VerifyAfterLoad(Find.CurrentMap);
